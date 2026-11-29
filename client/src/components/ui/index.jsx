@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { X } from 'lucide-react'
+import { Check, Minus, X } from 'lucide-react'
 
 export function cx(...args) {
   return args.filter(Boolean).join(' ')
@@ -170,9 +170,11 @@ export function Badge({ color, children, className, dot }) {
 
 // ---------- Progress ----------
 export function Progress({ value, max = 100, color }) {
-  const pct = Math.min(100, Math.max(0, (value / max) * 100))
-  // Warna status: normal = fg (aksen oranye hanya untuk Tambah Transaksi), >= 85% = warning, >= 100% = negative.
-  const barColor = color || (pct >= 100 ? 'rgb(var(--negative))' : pct >= 85 ? 'rgb(var(--warning))' : 'rgb(var(--fg))')
+  const ratio = (value / max) * 100
+  const pct = Math.min(100, Math.max(0, ratio))
+  // Warna status: normal = fg (aksen oranye hanya untuk Tambah Transaksi), >= 85% = warning, > 100% = negative.
+  // Tepat 100% (pas di limit) belum lewat, jadi tetap warning.
+  const barColor = color || (ratio > 100 ? 'rgb(var(--negative))' : ratio >= 85 ? 'rgb(var(--warning))' : 'rgb(var(--fg))')
   return (
     <div className="h-2 w-full rounded-full bg-surface-2 overflow-hidden">
       <div
@@ -318,5 +320,35 @@ export function Toggle({ checked, onChange, disabled, className, label }) {
         )}
       />
     </button>
+  )
+}
+
+// ---------- Checkbox ----------
+// Input asli (keyboard, pembaca layar, label) dengan tampilan sendiri: kosong = isian abu seperti field, tercentang =
+// `fg` seperti Toggle (aksen oranye tidak dipakai). `indeterminate` = sebagian terpilih (mis. "Pilih semua").
+export function Checkbox({ checked, indeterminate = false, onChange, disabled, className, ...props }) {
+  const ref = useRef(null)
+  useEffect(() => { if (ref.current) ref.current.indeterminate = indeterminate && !checked }, [indeterminate, checked])
+  const Mark = checked ? Check : indeterminate ? Minus : null
+  return (
+    <span className={cx('relative inline-flex shrink-0 h-[18px] w-[18px]', className)}>
+      <input
+        ref={ref}
+        type="checkbox"
+        checked={checked}
+        onChange={onChange}
+        disabled={disabled}
+        className={cx(
+          'peer appearance-none m-0 h-full w-full rounded-[5px] border transition-colors cursor-pointer',
+          'disabled:opacity-50 disabled:cursor-default',
+          'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg',
+          checked || indeterminate ? 'bg-fg border-fg' : 'bg-surface-2 border-muted/50 hover:border-muted'
+        )}
+        {...props}
+      />
+      {Mark && (
+        <Mark size={13} strokeWidth={3} aria-hidden="true" className="absolute inset-0 m-auto text-bg pointer-events-none" />
+      )}
+    </span>
   )
 }
