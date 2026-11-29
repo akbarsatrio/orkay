@@ -4,6 +4,7 @@ import 'dotenv/config'
 import OpenAI from 'openai'
 import { mcp } from './mcp-client.js'
 import { buildSystemPrompt } from './prompt.js'
+import { cleanReply } from './copywriting.js'
 
 const MODEL = process.env.LLM_MODEL || 'cc/claude-opus-4-8'
 const MAX_ITERATIONS = Number(process.env.LLM_MAX_ITER) || 5
@@ -32,18 +33,21 @@ function toOpenAITools(mcpTools) {
  * Proses satu giliran percakapan.
  * @param {string} userText - pesan user
  * @param {Array} history - riwayat [{role, content}] sebelumnya (tanpa system)
- * @returns {Promise<{reply: string, messages: Array}>} balasan + messages terbaru (untuk disimpan)
+ * @param {object} [promptOpts] - channel & halaman aktif, diteruskan ke buildSystemPrompt
+ * @returns {Promise<{reply: string, messages: Array, tools: string[]}>} balasan, messages terbaru (untuk disimpan),
+ *   dan nama tool yang dipanggil di giliran ini
  */
-export async function runAgent(userText, history = []) {
+export async function runAgent(userText, history = [], promptOpts = {}) {
   const mcpTools = await mcp.listTools()
   const tools = toOpenAITools(mcpTools)
 
   const messages = [
-    { role: 'system', content: buildSystemPrompt() },
+    { role: 'system', content: buildSystemPrompt(promptOpts) },
     ...history,
     { role: 'user', content: userText },
   ]
 
+  const toolsUsed = []
   for (let i = 0; i < MAX_ITERATIONS; i++) {
     const res = await openai.chat.completions.create({
       model: MODEL,
@@ -59,13 +63,15 @@ export async function runAgent(userText, history = []) {
 
     const calls = msg.tool_calls || []
     if (calls.length === 0) {
-      // Tidak ada tool call -> ini jawaban final.
-      return { reply: (msg.content || '').trim(), messages }
+      // Tidak ada tool call -> ini jawaban final. Versi bersih ikut disimpan ke histori supaya tidak ditiru giliran berikut.
+      msg.content = cleanReply(msg.content)
+      return { reply: msg.content, messages, tools: toolsUsed }
     }
 
     // Eksekusi semua tool call, feed hasilnya balik.
     for (const call of calls) {
       const name = call.function?.name
+      toolsUsed.push(name)
       let args = {}
       try {
         args = call.function?.arguments ? JSON.parse(call.function.arguments) : {}
@@ -97,6 +103,8 @@ export async function runAgent(userText, history = []) {
     temperature: 0.2,
   })
   const finalMsg = finalRes.choices?.[0]?.message
+  const reply = cleanReply(finalMsg?.content) || 'Selesai.'
+  if (finalMsg) finalMsg.content = reply
   messages.push(finalMsg)
-  return { reply: (finalMsg?.content || 'Selesai.').trim(), messages }
+  return { reply, messages, tools: toolsUsed }
 }

@@ -19,6 +19,7 @@ import installments from './routes/installments.js'
 import paylater from './routes/paylater.js'
 import investments from './routes/investments.js'
 import admin from './routes/admin.js'
+import assistant from './routes/assistant.js'
 
 const app = express()
 app.set('trust proxy', 1) // di belakang Nginx/Cloudflare, biar req.ip benar
@@ -82,9 +83,10 @@ app.use('/api/installments', installments)
 app.use('/api/paylater', paylater)
 app.use('/api/investments', investments)
 app.use('/api/admin', admin)
+app.use('/api/assistant', assistant)
 
-// Konfigurasi klien yang butuh login (token peta tidak ikut di bundle JS publik).
-app.get('/api/config', (req, res) => res.json({ mapboxToken: config.mapboxToken }))
+// Konfigurasi klien yang butuh login (token peta tidak ikut di bundle JS publik). `assistant`: tombol asisten AI tampil.
+app.get('/api/config', (req, res) => res.json({ mapboxToken: config.mapboxToken, assistant: config.assistantEnabled }))
 
 // ---- Serve React build di production (SPA fallback) ----
 if (config.isProd) {

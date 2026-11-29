@@ -1,7 +1,7 @@
-// Orkay Brain — orchestrator webhook WhatsApp -> LLM (9Router) -> MCP Orkay -> balas WA.
+// Orkay Brain — orchestrator webhook WhatsApp & chat web app -> LLM (9Router) -> MCP Orkay -> balasan.
 import 'dotenv/config'
 import express from 'express'
-import { verifySignature, isAllowed, normalizeNumber } from './verify.js'
+import { verifySignature, isAllowed, normalizeNumber, verifyInternal, webChatEnabled } from './verify.js'
 import { getHistory, setHistory, clearHistory } from './memory.js'
 import { runAgent } from './llm.js'
 import { sendText, resolveSenderNumber, isStub } from './wa.js'
@@ -84,6 +84,46 @@ app.post('/webhook/wa', async (req, res) => {
     try {
       await sendText(chatId, `⚠️ Maaf, ada kendala: ${err.message}`)
     } catch { /* noop */ }
+  }
+})
+
+const MAX_WEB_MESSAGE = 2000
+// Tool MCP yang hanya membaca. Tool lain (termasuk tool baru) dianggap mengubah data, jadi web app memuat ulang datanya.
+const READ_ONLY_TOOL = /^(get_|list_)|^(spending_by_category|monthly_summary|budget_status)$/
+
+// Halaman aktif di web app (konteks prompt). Dipangkas supaya tidak membengkakkan prompt.
+function webPage(page) {
+  const path = typeof page?.path === 'string' ? page.path.slice(0, 100) : ''
+  const title = typeof page?.title === 'string' ? page.title.slice(0, 60) : ''
+  return path && title ? { path, title } : undefined
+}
+
+// Chat dari web app. Dipanggil server Orkay (/api/assistant/chat) setelah login PIN, bukan langsung oleh browser.
+// Histori per id percakapan dari browser dengan prefix "web:", jadi terpisah dari histori WhatsApp.
+app.post('/chat', async (req, res) => {
+  if (!webChatEnabled) return res.status(503).json({ error: 'Chat web nonaktif: BRAIN_INTERNAL_SECRET belum diisi.' })
+  if (!verifyInternal(req)) return res.status(401).json({ error: 'unauthorized' })
+
+  const { conversationId, message, page } = req.body || {}
+  const text = typeof message === 'string' ? message.trim() : ''
+  if (!text || text.length > MAX_WEB_MESSAGE) {
+    return res.status(400).json({ error: `Pesan harus 1-${MAX_WEB_MESSAGE} karakter.` })
+  }
+  if (typeof conversationId !== 'string' || !/^[\w-]{8,64}$/.test(conversationId)) {
+    return res.status(400).json({ error: 'conversationId tidak valid.' })
+  }
+
+  const key = `web:${conversationId}`
+  try {
+    const { reply, messages, tools } = await runAgent(text, getHistory(key), { channel: 'web', page: webPage(page) })
+    setHistory(key, messages)
+    res.json({
+      reply: reply || 'Maaf, aku belum paham. Coba ulangi ya.',
+      changed: tools.some((t) => !READ_ONLY_TOOL.test(t)),
+    })
+  } catch (err) {
+    console.error('[brain] error chat web:', err)
+    res.status(502).json({ error: `Maaf, ada kendala: ${err.message}` })
   }
 })
 

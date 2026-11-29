@@ -9,6 +9,8 @@ import Topbar from './components/layout/Topbar.jsx'
 import BottomNav from './components/layout/BottomNav.jsx'
 import NewUiNotice from './components/layout/NewUiNotice.jsx'
 import TransactionForm from './components/transactions/TransactionForm.jsx'
+import AssistantPanel from './components/assistant/AssistantPanel.jsx'
+import { AssistantFab } from './components/assistant/AssistantButtons.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Transactions from './pages/Transactions.jsx'
 import Accounts from './pages/Accounts.jsx'
@@ -116,6 +118,9 @@ export default function App() {
 
       <BottomNav onQuickAdd={() => setTxOpen(true)} />
       <TransactionForm open={txOpen} onClose={() => setTxOpen(false)} />
+      {/* Asisten AI di semua halaman: tombol melayang di desktop; di HP & tablet pemicunya di samping tombol sembunyikan saldo. */}
+      <AssistantFab onMap={fullBleed} />
+      <AssistantPanel page={{ path: pathname, title: m.title }} />
     </div>
   )
 }

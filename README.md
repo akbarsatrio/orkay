@@ -31,14 +31,15 @@ yang sama dan langsung sinkron.
   (nilai portfolio, setoran/tarikan & untung-rugi bulan berjalan, per rekening).
 - **Settings** — tanggal gajian (payDay) + opsi majukan ke hari kerja sebelumnya kalau jatuh di weekend/libur, tema (ikut sistem/terang/gelap), versi tampilan (baru/lama, disimpan per perangkat), mata uang.
 - **Tampilan baru & lama** — tampilan baru jadi default; tampilan lama dibekukan di `client/src/legacy/` selama masa transisi dan bisa dipilih di Settings. Arah desain ada di [`DESIGN.md`](./DESIGN.md).
+- **Asisten AI "Tanya Orkay"** — chat di semua halaman (tombol melayang di desktop, ikon di samping tombol sembunyikan saldo di HP) untuk mencatat transaksi, cek saldo, atau tanya soal halaman yang sedang dibuka. Pakai Brain yang sama dengan WhatsApp, percakapannya terpisah. Opsional, butuh `brain/` jalan.
 - **Keamanan** — login PIN + lock screen + rate-limit anti brute-force.
 
 ---
 
 ## 🤖 Integrasi AI + WhatsApp
 
-Orkay bisa dikendalikan lewat **chat WhatsApp** pakai bahasa natural ("jajan 25rb pakai gopay",
-"saldo gua berapa?", "tagihan bulan ini?"). Alurnya:
+Orkay bisa dikendalikan lewat **chat WhatsApp** maupun **panel "Tanya Orkay" di web app** pakai bahasa natural
+("jajan 25rb pakai gopay", "saldo gua berapa?", "tagihan bulan ini?"). Alur WhatsApp:
 
 ```
 User WA ─► OpenWA (gateway) ─webhook─► Orchestrator ─► LLM (9Router) ─► MCP Orkay ─► Orkay API ─► MySQL
@@ -46,12 +47,16 @@ User WA ─► OpenWA (gateway) ─webhook─► Orchestrator ─► LLM (9Route
    └────────────── balasan WhatsApp ────────┘
 ```
 
+Chat web lewat jalur yang sama tanpa OpenWA: browser → `POST /api/assistant/chat` (Express, wajib login PIN) →
+Brain `POST /chat` (rahasia bersama `BRAIN_INTERNAL_SECRET`) → agent loop yang sama. Halaman yang sedang dibuka ikut
+dikirim sebagai konteks, dan setelah asisten mengubah data, web app memuat ulang datanya tanpa menutup panel.
+
 Tiga komponen tambahan (masing-masing punya README sendiri):
 
 | Komponen | Folder | Fungsi |
 |---|---|---|
 | **MCP Orkay** | [`mcp/`](./mcp/README.md) | Server MCP dengan 33 tools (catat transaksi, cek saldo, investasi, tagihan, cicilan, recurring, budget, laporan) yang dikonsumsi AI. |
-| **Orchestrator / Brain** | [`brain/`](./brain/README.md) | Jembatan: terima webhook WhatsApp → panggil LLM (via 9Router) → eksekusi tool MCP → balas WA. Punya memory percakapan per nomor. |
+| **Orchestrator / Brain** | [`brain/`](./brain/README.md) | Jembatan: terima webhook WhatsApp & chat web → panggil LLM (via 9Router) → eksekusi tool MCP → balas. Punya memory percakapan per nomor WA / per percakapan web. |
 | **OpenWA** | eksternal | WhatsApp API gateway ([rmyndharis/OpenWA](https://github.com/rmyndharis/OpenWA)). Menerima pesan WA & mengirim balasan. |
 
 > Untuk setup AI + WhatsApp, lihat [`mcp/README.md`](./mcp/README.md) dan [`brain/README.md`](./brain/README.md).
@@ -191,6 +196,8 @@ Buka `http://localhost:5173` → muncul layar PIN → masukkan `APP_PIN`.
 | `DB_NAME` | `economic_analytic` | Nama database |
 | `CLIENT_DIST` | `../client/dist` | Folder hasil build React yang diserve saat production |
 | `MAPBOX_TOKEN` | — | Token publik Mapbox (`pk.…`) untuk menu **Peta Transaksi**. Dikirim ke app hanya setelah login PIN. Batasi URL token ke domain app di akun Mapbox. Tanpa token, menu Peta menampilkan pesan "Token Mapbox belum diatur". |
+| `BRAIN_URL` | — | URL Brain dari sisi server (mis. `http://localhost:4000`) untuk **asisten AI di web**. Kosong = tombol asisten tidak tampil. |
+| `BRAIN_INTERNAL_SECRET` | — | Rahasia bersama dengan Brain (nilainya sama dengan `BRAIN_INTERNAL_SECRET` di `brain/.env`). Asisten aktif hanya kalau ini dan `BRAIN_URL` diisi. |
 
 Generate `AUTH_SECRET`:
 
@@ -325,6 +332,8 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # Asisten AI (/api/assistant/chat) bisa jalan sampai 90 detik; default Nginx 60 detik.
+        proxy_read_timeout 120s;
     }
 }
 ```
@@ -416,6 +425,7 @@ Inspeksi data: **DBeaver** / **MySQL Workbench** (GUI) atau `mysql -u orkay -p e
 | Script | Fungsi |
 |---|---|
 | `npm run dev` | Jalankan server + client (dev, hot reload) |
+| `npm run dev:ai` | Sama dengan `dev` + Brain (asisten AI web & WhatsApp); butuh `brain/` & `mcp/` sudah `npm install` |
 | `npm run build` | Build React ke `client/dist` |
 | `npm run start` | Jalankan server mode production (serve build) |
 | `npm run install:all` | Install dependency root + server + client |
