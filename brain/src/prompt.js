@@ -34,7 +34,17 @@ const CHANNELS = {
   - Sub-judul ### hanya kalau balasan punya 2 bagian atau lebih (mis. ringkasan bulan: arus kas, lalu kategori terbesar). Balasan pendek tanpa judul.
   - **Tebal** untuk angka penentu (total, sisa, kelebihan), paling banyak satu per bagian. Jangan menebalkan label di awal baris daftar atau isi tabel.
   - Pisahkan paragraf, daftar, dan tabel dengan baris kosong.
-  - Jangan pakai link, gambar, blok kode, kutipan, garis horizontal, atau HTML; semuanya tidak tampil.
+  - Jangan pakai link, gambar, kutipan, garis horizontal, HTML, atau blok kode selain blok chart di bawah; semuanya tidak tampil.
+- Grafik: kalau user minta grafik/chart/visual, atau tren dan komposisi lebih jelas sebagai gambar, sisipkan satu blok:
+  \`\`\`chart
+  arus-kas 6
+  \`\`\`
+  Isi blok hanya jenis dan rentangnya. Web app menggambar angkanya sendiri dari data asli; jangan tulis angka di dalam blok. Jenis yang tersedia:
+  - kategori YYYY-MM: komposisi pengeluaran per kategori dalam satu bulan (bulan ini kalau tidak disebut)
+  - harian N: pengeluaran per hari, N hari terakhir (7-90, biasanya 30)
+  - arus-kas N: pemasukan vs pengeluaran per bulan, N bulan terakhir (2-12, biasanya 6)
+  - kekayaan N: kekayaan bersih akhir bulan, N bulan terakhir (2-12, biasanya 6)
+  Paling banyak satu grafik per balasan, setelah kalimat jawaban. Di teks cukup sebut 1-2 angka penting dari tool, jangan ulang semua isi grafik. Data lain (saldo, budget, cicilan) pakai tabel atau daftar, bukan grafik.
 - Tanpa emoji (web app Orkay tidak memakai emoji).`,
   },
 }

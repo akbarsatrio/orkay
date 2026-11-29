@@ -1,13 +1,14 @@
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { cx } from '../ui/index.jsx'
+import AssistantChart from './AssistantChart.jsx'
 
 // Balasan asisten di web: Markdown subset yang diminta prompt channel web (brain/src/prompt.js), digambar dengan
 // gaya baris app (tanpa kotak, garis abu antarbaris, angka tnum). Dimuat terpisah (lazy) karena parser-nya besar.
 // Link & gambar tidak dirender (link jadi teks biasa): balasan bisa memuat teks dari data user (catatan transaksi),
 // dan gambar markdown memicu request otomatis ke URL luar. HTML mentah dibuang (`skipHtml`), tidak tampil sebagai teks.
 const ALLOWED = [
-  'p', 'strong', 'em', 'del', 'br', 'code',
+  'p', 'strong', 'em', 'del', 'br', 'code', 'pre',
   'ul', 'ol', 'li',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
   'table', 'thead', 'tbody', 'tr', 'th', 'td',
@@ -38,7 +39,12 @@ const components = {
   h4: Heading,
   h5: Heading,
   h6: Heading,
-  code: ({ children }) => <code className="rounded bg-surface-2 px-1 py-0.5 text-[13px]">{children}</code>,
+  // Blok ```chart = grafik dari data app (AssistantChart). Blok kode lain tidak diminta prompt; tampil sebagai teks.
+  pre: ({ children }) => <div className="my-4 first:mt-0 last:mb-0">{children}</div>,
+  code: ({ className, children }) =>
+    className === 'language-chart'
+      ? <AssistantChart spec={String(children)} />
+      : <code className="rounded bg-surface-2 px-1 py-0.5 text-[13px] whitespace-pre-wrap">{children}</code>,
   // Tabel melebar ke samping kalau tidak muat, bukan memotong nominal (DESIGN.md: angka tidak boleh terpotong).
   table: ({ children }) => (
     <div className="mt-3 first:mt-0 overflow-x-auto">

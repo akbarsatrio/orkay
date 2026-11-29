@@ -363,6 +363,11 @@ WhatsApp (keputusan owner). Tombol hanya tampil kalau server tersambung ke Brain
   13px, garis `border` antarbaris tanpa kotak, `tnum`, kolom label rata kiri, nominal rata kanan, nominal minus
   `negative`; tabel melebar ke samping kalau tidak muat (nominal tidak dipotong). Daftar untuk 3+ data satu nilai,
   sub-judul kecil (`text-sm` tebal) hanya kalau balasan punya 2+ bagian. Link, gambar, dan HTML tidak dirender.
+- Grafik di balasan: model hanya menulis blok ```chart berisi jenis + rentang (`kategori YYYY-MM`, `harian N`,
+  `arus-kas N`, `kekayaan N`); `components/assistant/AssistantChart.jsx` menggambarnya dari data app dengan selector
+  dan komponen grafik yang sama dengan Dashboard (donut kategori dalam mode `stacked`, legenda di bawah). Angka grafik
+  tidak pernah datang dari model. Satu grafik per balasan, keterangan kecil `muted` di atasnya. Seperti Dashboard,
+  grafik tidak ikut tombol sembunyikan saldo.
 - Setelah asisten mengubah data, data dimuat ulang diam-diam (tanpa layar "Memuat data…"), jadi angka di halaman ikut
   berubah tanpa menutup panel.
 - Suara sama dengan WhatsApp: GAYA BALASAN channel web di `brain/src/prompt.js` dan aturan tulisan di
