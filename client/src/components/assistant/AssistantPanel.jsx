@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Loader2, RotateCcw, SendHorizontal, Sparkles, X } from 'lucide-react'
 import { useAssistant } from '../../context/AssistantContext.jsx'
 import { useIsMobile } from '../ui/SwipeRow.jsx'
@@ -19,13 +19,9 @@ const DEFAULT_SUGGESTIONS = ['Saldo semua rekening berapa?', 'Catat jajan 25rb p
 const ICON_BTN =
   'h-9 w-9 touch:h-11 touch:w-11 flex items-center justify-center rounded-md text-muted hover:text-fg hover:bg-surface-2 transition-colors disabled:opacity-50'
 
-// Balasan web hanya memakai **tebal**, baris baru, dan daftar "- " (prompt channel web di brain/src/prompt.js).
-// Baris baru & daftar cukup lewat whitespace-pre-wrap; potongan bertanda ** jadi tebal.
-function RichText({ text }) {
-  return text.split(/\*\*([^*]+)\*\*/g).map((part, i) =>
-    i % 2 === 1 ? <strong key={i} className="font-semibold">{part}</strong> : part
-  )
-}
+// Renderer Markdown dimuat terpisah; panel memuatnya begitu dibuka supaya balasan pertama tidak menunggu.
+const loadMarkdown = () => import('./AssistantMarkdown.jsx')
+const AssistantMarkdown = lazy(loadMarkdown)
 
 function Message({ role, text }) {
   if (role === 'user') {
@@ -35,11 +31,13 @@ function Message({ role, text }) {
       </p>
     )
   }
-  return (
+  const plain = (
     <p className={cx('text-sm leading-relaxed whitespace-pre-wrap break-words', role === 'error' ? 'text-negative' : 'text-fg')}>
-      <RichText text={text} />
+      {text}
     </p>
   )
+  if (role === 'error') return plain
+  return <Suspense fallback={plain}><AssistantMarkdown text={text} /></Suspense>
 }
 
 // Panel "Tanya Orkay". Desktop: panel kanan tanpa backdrop, halaman tetap bisa dilihat & dipakai.
@@ -67,6 +65,10 @@ export default function AssistantPanel({ page }) {
     document.body.style.overflow = 'hidden'
     return () => { document.body.style.overflow = '' }
   }, [open, mobile])
+
+  useEffect(() => {
+    if (open) loadMarkdown()
+  }, [open])
 
   useEffect(() => {
     const el = listRef.current

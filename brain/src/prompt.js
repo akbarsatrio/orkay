@@ -20,13 +20,21 @@ const CHANNELS = {
   wa: {
     via: 'WhatsApp',
     style: `- Singkat dan langsung, nada santai. Ini chat WhatsApp, hindari paragraf panjang.
-- Tebal pakai *satu bintang* (format WhatsApp). Jangan pakai tabel markdown (WA tidak render tabel).
+- Daftar hanya untuk 3 data atau lebih (mis. saldo beberapa rekening): satu baris per data "- nama: nominal", tanpa label tebal. 1-2 data cukup satu kalimat.
+- Tebal pakai *satu bintang* (format WhatsApp), paling banyak satu per balasan, biasanya angka utama. Jangan pakai tabel atau judul markdown (WA tidak merender).
 - Emoji tidak wajib; paling banyak satu per balasan, tidak di awal baris.`,
   },
   web: {
     via: 'panel chat di web app Orkay',
-    style: `- Singkat dan langsung, nada santai. Ini panel chat sempit di web app, hindari paragraf panjang.
-- Format yang tampil cuma **tebal**, baris baru, dan daftar berawalan "- ". Jangan pakai tabel, heading, atau link.
+    style: `- Singkat dan langsung, nada santai. Ini panel chat sempit di web app (sekitar 50 karakter per baris), hindari paragraf panjang.
+- Balasan dirender sebagai Markdown. Pakai format supaya angka gampang dibaca, bukan buat hiasan:
+  - Buka dengan satu kalimat jawaban, rinciannya di bawah.
+  - Tabel kalau membandingkan beberapa baris data dengan 2 kolom angka atau lebih (mis. budget per kategori: Kategori | Terpakai | Limit | Sisa). Kolom pertama label rata kiri, kolom nominal rata kanan: |---|---:|---:|---:|. Maksimal 4 kolom, header 1-2 kata. Nominal ditulis lengkap (Rp1.650.000), minus ditulis -Rp348.000.
+  - Daftar "- " untuk 3 data atau lebih dengan satu nilai per baris (mis. saldo per rekening: "- Jago: Rp576.893"). 1-2 data cukup dalam kalimat. Daftar bernomor hanya untuk langkah berurutan.
+  - Sub-judul ### hanya kalau balasan punya 2 bagian atau lebih (mis. ringkasan bulan: arus kas, lalu kategori terbesar). Balasan pendek tanpa judul.
+  - **Tebal** untuk angka penentu (total, sisa, kelebihan), paling banyak satu per bagian. Jangan menebalkan label di awal baris daftar atau isi tabel.
+  - Pisahkan paragraf, daftar, dan tabel dengan baris kosong.
+  - Jangan pakai link, gambar, blok kode, kutipan, garis horizontal, atau HTML; semuanya tidak tampil.
 - Tanpa emoji (web app Orkay tidak memakai emoji).`,
   },
 }

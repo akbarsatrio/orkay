@@ -356,8 +356,13 @@ WhatsApp (keputusan owner). Tombol hanya tampil kalau server tersambung ke Brain
 - **HP & tablet (keputusan owner)**: tidak ada tombol melayang kedua, tombol tambah tetap satu-satunya. Ikon `Sparkles`
   di samping tombol sembunyikan saldo (kanan judul halaman; di Peta di panel bawah), membuka sheet bawah setinggi 85% layar.
 - Isi panel: judul + halaman aktif ("Lagi di halaman Anggaran", ikut dikirim ke asisten sebagai konteks), saran
-  pertanyaan per halaman selama percakapan kosong, pesan user di isian `surface-2`, balasan asisten teks biasa tanpa
-  wadah (hanya **tebal**, baris baru, daftar "-"), tombol mulai baru, isian + tombol kirim.
+  pertanyaan per halaman selama percakapan kosong, pesan user di isian `surface-2`, balasan asisten tanpa wadah,
+  tombol mulai baru, isian + tombol kirim.
+- Balasan asisten berupa Markdown (`components/assistant/AssistantMarkdown.jsx`, subset diatur prompt channel web):
+  kalimat jawaban dulu, lalu rincian. Tabel untuk data dengan 2+ kolom angka, bergaya baris app: header `muted`
+  13px, garis `border` antarbaris tanpa kotak, `tnum`, kolom label rata kiri, nominal rata kanan, nominal minus
+  `negative`; tabel melebar ke samping kalau tidak muat (nominal tidak dipotong). Daftar untuk 3+ data satu nilai,
+  sub-judul kecil (`text-sm` tebal) hanya kalau balasan punya 2+ bagian. Link, gambar, dan HTML tidak dirender.
 - Setelah asisten mengubah data, data dimuat ulang diam-diam (tanpa layar "Memuat data…"), jadi angka di halaman ikut
   berubah tanpa menutup panel.
 - Suara sama dengan WhatsApp: GAYA BALASAN channel web di `brain/src/prompt.js` dan aturan tulisan di

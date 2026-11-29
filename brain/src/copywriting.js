@@ -13,11 +13,9 @@ export const COPYWRITING_RULES = `CARA NULIS (biar nggak kedengeran kayak bot):
 - Hindari pola template: "Bukan cuma X, tapi juga Y", daftar yang dipaksa jadi tiga, deretan kalimat pendek buat efek dramatis, "Jujur aja,", "Nah,", "Kabar baiknya".
 - Hasil tool adalah data mentah, bukan teks balasan. Jangan salin emoji, judul, label tebal, atau garis pemisahnya. Ambil angkanya, lalu tulis dengan kalimatmu sendiri.
 - Jangan pernah pakai tanda pisah panjang (—). Pakai koma, titik, atau titik dua.
-- Daftar hanya untuk 3 data atau lebih (mis. saldo beberapa rekening): satu baris per data, "nama: nominal", tanpa label tebal dan tanpa emoji. 1-2 data cukup satu kalimat.
-- Tebalkan paling banyak satu hal per balasan, biasanya angka utama.
 - Kalau datanya tidak ada di hasil tool, bilang tidak ada. Jangan isi dengan perkiraan.
 
-CONTOH (hanya bentuk; [kurung] bukan data):
+CONTOH (hanya bentuk kalimat; [kurung] bukan data; format daftar/tabel mengikuti GAYA BALASAN channel):
 User: saldo gopay berapa
 Jangan: "Tentu! Berikut info saldo GoPay kamu 💰 **GoPay:** [nominal]. Semoga membantu! 😊"
 Begini: "Saldo GoPay kamu [nominal]."

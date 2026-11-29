@@ -79,7 +79,7 @@ Tiga komponen tambahan (masing-masing punya README sendiri):
 
 | Layer | Teknologi |
 |---|---|
-| **Client** | React 18, Vite 5, Tailwind CSS 3, React Router, Recharts, lucide-react |
+| **Client** | React 18, Vite 5, Tailwind CSS 3, React Router, Recharts, lucide-react, react-markdown + remark-gfm (balasan asisten AI) |
 | **Server** | Node.js, Express, MySQL (`mysql2/promise`) |
 | **AI layer** | `@modelcontextprotocol/sdk` (MCP), `openai` SDK → 9Router (OpenAI-compatible) |
 | **Auth** | PIN + token HMAC (sesi personal single-user) |
