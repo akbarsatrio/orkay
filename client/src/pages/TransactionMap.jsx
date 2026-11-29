@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { MapPinned, ChevronLeft, X, Plus, Link2, Search, Loader2, SlidersHorizontal, Pencil } from 'lucide-react'
 import { Button, Checkbox, Segmented, Select, fieldClass, cx } from '../components/ui/index.jsx'
 import BalanceToggle from '../components/layout/BalanceToggle.jsx'
+import { AssistantToggle } from '../components/assistant/AssistantButtons.jsx'
+import { useAssistant } from '../context/AssistantContext.jsx'
 import MonthPicker from '../components/ui/MonthPicker.jsx'
 import CategoryIcon from '../components/CategoryIcon.jsx'
 import MapCanvas from '../components/map/MapCanvas.jsx'
@@ -55,6 +57,7 @@ export default function TransactionMap() {
   const confirm = useConfirm()
   const mobile = useIsMobile()
   const tokenState = useMapboxToken()
+  const { enabled: assistantEnabled } = useAssistant()
   const now = new Date()
 
   const [period, setPeriod] = useState('month')
@@ -412,8 +415,14 @@ export default function TransactionMap() {
 
       {/* Desktop: kolom kanan = ringkasan ringkas, lalu panel rincian hanya saat tempat/titik dipilih. */}
       {!mobile && (
-        // Berhenti 3rem di atas tepi bawah: pojok kanan bawah dipakai logo & atribusi Mapbox (wajib terlihat).
-        <div ref={sideRef} className="absolute z-10 right-4 top-4 bottom-12 w-[22rem] flex flex-col gap-3 pointer-events-none">
+        // Berhenti di atas pojok kanan bawah: logo & atribusi Mapbox (wajib terlihat), plus tombol asisten AI kalau aktif.
+        <div
+          ref={sideRef}
+          className={cx(
+            'absolute z-10 right-4 top-4 w-[22rem] flex flex-col gap-3 pointer-events-none',
+            assistantEnabled ? 'bottom-32' : 'bottom-12'
+          )}
+        >
           <section aria-label="Ringkasan peta" className={cx(FLOAT, 'shrink-0 px-5 py-4 pointer-events-auto')}>
             {summary}
           </section>
@@ -447,6 +456,7 @@ export default function TransactionMap() {
                 <span className="text-[13px] text-muted"> · {located.length}/{matching.length} berlokasi</span>
               </p>
             </div>
+            <AssistantToggle />
             <BalanceToggle />
             {filterButton}
           </div>

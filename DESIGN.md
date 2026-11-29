@@ -130,10 +130,11 @@ Fokus dibuat lewat ukuran di posisi yang sudah ada, bukan dengan memindah atau m
     Filter membuka baris tambahan di panel yang sama (periode, tipe, kategori, rekening, bobot heatmap saat Heatmap);
     Escape menutupnya. Kolom kanan: panel ringkasan kecil (total, cakupan, sembunyikan saldo) dan panel rincian di
     bawahnya **hanya saat** tempat/titik dipilih (rincian tempat → "Titik dipilih" → "Pasang ke transaksi lama"),
-    ditutup dengan ×. Daftar "Tempat paling boros" dan pilihan "Lompat ke tempat" dihapus (keputusan owner).
+    ditutup dengan ×. Daftar "Tempat paling boros" dan pilihan "Lompat ke tempat" dihapus (keputusan owner). Kolom kanan
+    berhenti di atas pojok kanan bawah: logo & atribusi Mapbox, lalu tombol asisten AI kalau aktif.
   - **HP (keputusan owner)**: tanpa panel atas. Satu panel bawah **menempel** di tepi bawah (tidak mengambang, tanpa
     bayangan) dan menerus ke belakang bottom nav; padding bawahnya = tinggi bottom nav + tonjolan tombol tambah.
-    Isinya ringkas: total + "x/y berlokasi", sembunyikan saldo, tombol Filter (badge oranye = jumlah filter aktif;
+    Isinya ringkas: total + "x/y berlokasi", tombol asisten AI, sembunyikan saldo, tombol Filter (badge oranye = jumlah filter aktif;
     isinya juga pemilih bulan, terbuka di atas baris ringkasan), lalu pilihan mode selebar layar. Judul halaman hanya
     untuk pembaca layar. Tombol zoom disembunyikan (cubit dua jari).
   - **HP, rincian tempat/titik layar penuh (keputusan owner)**: ketuk titik/tempat membuka dialog layar penuh (di atas
@@ -319,11 +320,11 @@ Kandidat dari owner: Host Grotesk, Space Grotesk, Instrument Sans. Dicek dari fi
 - Isian tipis `bg-surface-2` hanya untuk: tombol sekunder, `Segmented`, badge status, progress bar, dan ringkasan hitungan
   di dalam form/modal. Tidak ada border di sekelilingnya.
 - Radius: `rounded-md` untuk tombol, input, isian; `rounded-t-2xl` untuk sheet; `rounded-full` hanya untuk dot, toggle,
-  dan tombol tambah melayang di HP.
+  tombol tambah melayang di HP, dan tombol asisten AI melayang di desktop.
 - Input: isian abu `surface-2` + garis tipis `border` saat diam, garis hitam saat fokus (`fieldClass` di
   `components/ui/index.jsx`, dipakai juga oleh input mentah). Garis gelap permanen terlalu kontras tanpa kotak di sekitarnya.
-- Shadow: hanya sheet, modal, tombol tambah melayang di HP, panel mengambang dan tooltip di atas Peta Transaksi
-  (elevasi di atas peta). Blur: hanya backdrop modal/sheet.
+- Shadow: hanya sheet, modal, tombol tambah melayang di HP, tombol & panel asisten AI di desktop, panel mengambang dan
+  tooltip di atas Peta Transaksi (elevasi di atas peta). Blur: hanya backdrop modal/sheet.
   Gradien: tidak ada.
 
 ## Navigasi (shell)
@@ -331,7 +332,8 @@ Kandidat dari owner: Host Grotesk, Space Grotesk, Instrument Sans. Dicek dari fi
 Menu, urutan menu, dan isinya tetap. Gayanya:
 
 - **Judul halaman** `text-2xl` tebal, ikut ter-scroll (tidak sticky). Sengaja lebih kecil dari angka raksasa: judul memberi
-  konteks, angka raksasa jadi fokus. Di kanan judul hanya tombol sembunyikan saldo; tema diatur di Pengaturan.
+  konteks, angka raksasa jadi fokus. Di kanan judul hanya tombol asisten AI (HP & tablet) dan tombol sembunyikan saldo;
+  tema diatur di Pengaturan.
 - **Sidebar (desktop) gelap** (`rail`, hitam di tema terang, abu arang di tema gelap): identitas shell dan pemisah tegas
   antara navigasi dan konten putih. Isi: logo + "Orkay" besar, tombol **Tambah Transaksi** oranye, menu dalam dua kelompok
   (harian: Dashboard, Transaksi, Rekening, Investasi; perencanaan: Tagihan Rutin, Anggaran, Laporan, Peta Transaksi,
@@ -343,16 +345,46 @@ Menu, urutan menu, dan isinya tetap. Gayanya:
 - Tidak ada tombol ganda untuk aksi yang sama di satu layar: Tambah Transaksi hanya di shell (dan empty state),
   sembunyikan saldo hanya di kanan judul.
 
+## Asisten AI ("Tanya Orkay")
+
+Chat ke asisten yang sama dengan WhatsApp (`brain/`), di semua halaman tampilan baru. Percakapan web terpisah dari
+WhatsApp (keputusan owner). Tombol hanya tampil kalau server tersambung ke Brain (`/api/config` → `assistant`).
+
+- **Desktop (keputusan owner)**: tombol bulat **melayang** di kanan bawah, `primary` (hitam/putih sesuai tema; oranye
+  tetap milik Tambah Transaksi), ikon `Sparkles`, `shadow-pop`. Di Peta Transaksi tombol naik ke atas logo & atribusi
+  Mapbox. Membuka panel kanan 400px **tanpa backdrop**: halaman tetap terlihat & bisa dipakai.
+- **HP & tablet (keputusan owner)**: tidak ada tombol melayang kedua, tombol tambah tetap satu-satunya. Ikon `Sparkles`
+  di samping tombol sembunyikan saldo (kanan judul halaman; di Peta di panel bawah), membuka sheet bawah setinggi 85% layar.
+- Isi panel: judul + halaman aktif ("Lagi di halaman Anggaran", ikut dikirim ke asisten sebagai konteks), saran
+  pertanyaan per halaman selama percakapan kosong, pesan user di isian `surface-2`, balasan asisten tanpa wadah,
+  tombol mulai baru, isian + tombol kirim.
+- Balasan asisten berupa Markdown (`components/assistant/AssistantMarkdown.jsx`, subset diatur prompt channel web):
+  kalimat jawaban dulu, lalu rincian. Tabel untuk data dengan 2+ kolom angka, bergaya baris app: header `muted`
+  13px, garis `border` antarbaris tanpa kotak, `tnum`, kolom label rata kiri, nominal rata kanan, nominal minus
+  `negative`; tabel melebar ke samping kalau tidak muat (nominal tidak dipotong). Daftar untuk 3+ data satu nilai,
+  sub-judul kecil (`text-sm` tebal) hanya kalau balasan punya 2+ bagian. Link, gambar, dan HTML tidak dirender.
+- Grafik di balasan: model hanya menulis blok ```chart berisi jenis + rentang (`kategori YYYY-MM`, `harian N`,
+  `arus-kas N`, `kekayaan N`); `components/assistant/AssistantChart.jsx` menggambarnya dari data app dengan selector
+  dan komponen grafik yang sama dengan Dashboard (donut kategori dalam mode `stacked`, legenda di bawah). Angka grafik
+  tidak pernah datang dari model. Satu grafik per balasan, keterangan kecil `muted` di atasnya. Seperti Dashboard,
+  grafik tidak ikut tombol sembunyikan saldo.
+- Setelah asisten mengubah data, data dimuat ulang diam-diam (tanpa layar "Memuat data…"), jadi angka di halaman ikut
+  berubah tanpa menutup panel.
+- Suara sama dengan WhatsApp: GAYA BALASAN channel web di `brain/src/prompt.js` dan aturan tulisan di
+  `brain/src/copywriting.js`. Balasan di web tanpa emoji (sesuai "Tidak ada emoji di UI").
+
 ## Ikon
 
 - Lucide tetap dipakai, hanya kalau menjelaskan sesuatu: arah uang (masuk/keluar/transfer),
   jenis rekening, ikon kategori pilihan user.
 - Ikon penanda yang sudah dikenal user (dompet di Total Saldo, panah masuk/keluar) dipertahankan, ukurannya kecil di samping label.
-- `Sparkles` di "Selisih (Net)" diganti ikon yang bermakna; bintang, petir, dan sejenisnya tidak dipakai.
+- `Sparkles` hanya untuk asisten AI (keputusan owner). Di tempat lain bintang, petir, dan sejenisnya tidak dipakai;
+  `Sparkles` di "Selisih (Net)" diganti ikon yang bermakna.
 
 ## Suara & copy
 
-Sumber suara: GAYA BALASAN di `brain/src/prompt.js`.
+Sumber suara: GAYA BALASAN di `brain/src/prompt.js` dan aturan tulisan asisten (anti gaya chatbot: langsung ke angka,
+tanpa basa-basi pembuka/penutup, tanpa nasihat yang tidak diminta, tanpa tanda pisah panjang) di `brain/src/copywriting.js`.
 
 - Bahasa Indonesia santai, sapaan "kamu", sama seperti chat WA dan copy yang sudah ada.
 - Teks yang sudah ada **tidak diubah**. Aturan suara ini untuk copy baru: empty state, error, konfirmasi,

@@ -23,27 +23,36 @@ export function DataProvider({ children }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
-  // ---- Bootstrap: muat semua data dari server sekali ----
+  // ---- Muat semua data dari server ----
+  const fetchAll = useCallback(async () => {
+    const data = await api.get('/bootstrap')
+    setCategories(data.categories || [])
+    setAccounts(data.accounts || [])
+    setIncomeSources(data.incomeSources || [])
+    setRecurring(data.recurring || [])
+    setBudgets(data.budgets || [])
+    setTransactions((data.transactions || []).slice().sort(sortByDateDesc))
+    setInstallments(data.installments || [])
+    setInvestmentSnapshots(data.investmentSnapshots || [])
+    setSettings(data.settings || { payDay: 28, payDayShift: true, theme: 'light', currency: 'IDR' })
+  }, [])
+
+  // Bootstrap: dengan layar "Memuat data…" (App mengganti seluruh tampilan selama loading).
   const bootstrap = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const data = await api.get('/bootstrap')
-      setCategories(data.categories || [])
-      setAccounts(data.accounts || [])
-      setIncomeSources(data.incomeSources || [])
-      setRecurring(data.recurring || [])
-      setBudgets(data.budgets || [])
-      setTransactions((data.transactions || []).slice().sort(sortByDateDesc))
-      setInstallments(data.installments || [])
-      setInvestmentSnapshots(data.investmentSnapshots || [])
-      setSettings(data.settings || { payDay: 28, payDayShift: true, theme: 'light', currency: 'IDR' })
+      await fetchAll()
     } catch (e) {
       setError(e.message || 'Gagal memuat data dari server')
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [fetchAll])
+
+  // Muat ulang diam-diam (mis. setelah asisten AI mengubah data lewat server): tampilan yang sedang terbuka,
+  // termasuk panel chat, tidak di-unmount. Error dilempar ke pemanggil.
+  const refresh = fetchAll
 
   useEffect(() => {
     bootstrap()
@@ -303,7 +312,7 @@ export function DataProvider({ children }) {
   }, [bootstrap])
 
   const value = {
-    loading, error, bootstrap,
+    loading, error, bootstrap, refresh,
     categories, accounts, incomeSources, recurring, budgets, transactions, installments, settings,
     investmentSnapshots,
     categoryMap, accountMap, incomeSourceMap,
