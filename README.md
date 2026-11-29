@@ -293,12 +293,45 @@ DB_PASSWORD=GANTI_PASSWORD_KUAT
 DB_NAME=economic_analytic
 ```
 
-### 4. Jalankan backend dengan PM2
+### 4. (Opsional) Konfigurasi asisten AI
+
+Lewati langkah ini kalau tidak memakai asisten AI (WhatsApp / "Tanya Orkay" di web).
+
+```bash
+cd ~/orkay/brain
+cp .env.example .env
+nano .env
+```
+
+Isi minimal `brain/.env`:
+
+```env
+LLM_BASE_URL=<URL OpenAI-compatible, mis. 9Router>
+LLM_API_KEY=<API key>
+LLM_MODEL=<nama model>
+ORKAY_API_URL=http://localhost:3001
+ORKAY_PIN=<sama dengan APP_PIN>
+BRAIN_INTERNAL_SECRET=<string acak panjang>
+```
+
+Lalu tambahkan ke `server/.env` supaya tombol asisten muncul di web:
+
+```env
+BRAIN_URL=http://localhost:4000
+BRAIN_INTERNAL_SECRET=<nilai yang sama dengan brain/.env>
+```
+
+Port Brain (4000) cukup diakses dari server sendiri; jangan dibuka ke internet.
+
+### 5. Jalankan dengan PM2
+
+`ecosystem.config.cjs` berisi dua app: `orkay` (server + web) dan `orkay-brain` (asisten AI).
 
 ```bash
 npm install -g pm2
 cd ~/orkay
-pm2 start ecosystem.config.cjs
+pm2 start ecosystem.config.cjs              # server + asisten AI
+# tanpa asisten AI: pm2 start ecosystem.config.cjs --only orkay
 pm2 save
 pm2 startup        # ikuti instruksi agar auto-start saat reboot
 ```
@@ -307,13 +340,15 @@ Cek:
 
 ```bash
 curl http://localhost:3001/api/health   # -> {"ok":true}
+curl http://localhost:4000/health       # -> {"ok":true,"service":"orkay-brain",...} (kalau pakai asisten AI)
 pm2 logs orkay
+pm2 logs orkay-brain
 ```
 
 > Express di mode production sudah melayani React build sendiri, jadi Nginx cukup jadi
 > reverse proxy + TLS di depannya.
 
-### 5. Nginx (reverse proxy)
+### 6. Nginx (reverse proxy)
 
 Buat file `/etc/nginx/sites-available/orkay`:
 
@@ -353,7 +388,7 @@ Cek: `curl http://localhost/api/health` → `{"ok":true}`.
 > `location /api/` ke Express. Untuk kesederhanaan, panduan di atas cukup menyerahkan semuanya
 > ke Express.
 
-### 6. HTTPS dengan Let's Encrypt (Certbot)
+### 7. HTTPS dengan Let's Encrypt (Certbot)
 
 Pastikan domain sudah mengarah ke IP VPS (DNS A record). Lalu:
 
@@ -378,7 +413,7 @@ Buka `https://orkay.domainkamu.com` → layar PIN → masuk.
 cd ~/orkay
 git pull
 npm run deploy:build
-pm2 restart orkay
+pm2 restart orkay orkay-brain   # tanpa asisten AI: pm2 restart orkay
 ```
 
 > Migrasi schema database berjalan otomatis (idempotent) saat server restart.
@@ -425,10 +460,10 @@ Inspeksi data: **DBeaver** / **MySQL Workbench** (GUI) atau `mysql -u orkay -p e
 | Script | Fungsi |
 |---|---|
 | `npm run dev` | Jalankan server + client (dev, hot reload) |
-| `npm run dev:ai` | Sama dengan `dev` + Brain (asisten AI web & WhatsApp); butuh `brain/` & `mcp/` sudah `npm install` |
+| `npm run dev:ai` | Sama dengan `dev` + Brain (asisten AI web & WhatsApp); butuh `brain/.env` terisi |
 | `npm run build` | Build React ke `client/dist` |
 | `npm run start` | Jalankan server mode production (serve build) |
-| `npm run install:all` | Install dependency root + server + client |
+| `npm run install:all` | Install dependency root + server + client + mcp + brain |
 | `npm run deploy:build` | Install semua + build (untuk deploy) |
 
 ---

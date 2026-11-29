@@ -8,7 +8,7 @@
     "dev:ai": "concurrently -n server,client,brain -c blue,green,magenta \"npm --prefix server run dev\" \"npm --prefix client run dev\" \"npm --prefix brain run dev\"",
     "build": "npm --prefix client run build",
     "start": "cross-env NODE_ENV=production npm --prefix server start",
-    "install:all": "npm install && npm --prefix server install && npm --prefix client install",
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install && npm --prefix mcp install && npm --prefix brain install",
     "deploy:build": "npm run install:all && npm run build"
   },
   "devDependencies": {
