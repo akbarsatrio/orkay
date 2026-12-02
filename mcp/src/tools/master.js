@@ -23,6 +23,17 @@ export function registerMasterTools(server) {
   )
 
   server.tool(
+    'list_income_sources',
+    'Daftar sumber pemasukan (mis. Gaji, Freelance) yang dipakai add_income & filter laporan.',
+    {},
+    safeTool(async () => {
+      const { incomeSources = [] } = await client.bootstrap()
+      if (!incomeSources.length) return text('Belum ada sumber pemasukan.')
+      return text(`💼 *Sumber Pemasukan*\n\n${incomeSources.map((s) => s.name).join(', ')}`)
+    })
+  )
+
+  server.tool(
     'list_accounts',
     'Daftar semua rekening + jenisnya (cash / investasi / pay later).',
     {},

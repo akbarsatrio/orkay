@@ -49,3 +49,33 @@ export function recurringStatus(recurring, today = new Date()) {
     })
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
 }
+
+// Recurring yang jatuh tempo dalam N hari ke depan (hari ini termasuk), sama dengan widget Dashboard web.
+// Return [{ recurring, dueDate, confirmed, daysAway }]
+export function getUpcomingRecurring(recurring, days = 14, today = new Date()) {
+  const start = new Date(today)
+  start.setHours(0, 0, 0, 0)
+  const items = []
+
+  for (let i = 0; i <= days; i++) {
+    const d = new Date(start)
+    d.setDate(start.getDate() + i)
+    const y = d.getFullYear()
+    const m = d.getMonth()
+    const pk = periodKey(y, m)
+    for (const rec of recurring) {
+      if (!rec.active) continue
+      const due = dueDateFor(rec, y, m)
+      if (due === toISODate(d)) {
+        const generated = rec.generatedPeriods || []
+        items.push({
+          recurring: rec,
+          dueDate: due,
+          confirmed: generated.includes(pk),
+          daysAway: i,
+        })
+      }
+    }
+  }
+  return items.sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+}

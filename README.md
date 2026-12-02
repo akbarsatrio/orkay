@@ -56,7 +56,7 @@ Tiga komponen tambahan (masing-masing punya README sendiri):
 
 | Komponen | Folder | Fungsi |
 |---|---|---|
-| **MCP Orkay** | [`mcp/`](./mcp/README.md) | Server MCP dengan 33 tools (catat transaksi, cek saldo, investasi, tagihan, cicilan, recurring, budget, laporan) yang dikonsumsi AI. |
+| **MCP Orkay** | [`mcp/`](./mcp/README.md) | Server MCP dengan 37 tools (catat transaksi, cek saldo, investasi, tagihan, cicilan, recurring, budget, laporan & analisis per rentang, proyeksi sampai gajian) yang dikonsumsi AI. |
 | **Orchestrator / Brain** | [`brain/`](./brain/README.md) | Jembatan: terima webhook WhatsApp & chat web → panggil LLM (via 9Router) → eksekusi tool MCP → balas. Punya memory percakapan per nomor WA / per percakapan web. |
 | **OpenWA** | eksternal | WhatsApp API gateway ([rmyndharis/OpenWA](https://github.com/rmyndharis/OpenWA)). Menerima pesan WA & mengirim balasan. |
 
@@ -104,7 +104,7 @@ economic-analytic/
 │   ├── db.js                pool MySQL + init schema + migrasi
 │   ├── schema.sql           DDL tabel
 │   └── .env.example         template konfigurasi
-├── mcp/             MCP server (33 tools) untuk AI  → lihat mcp/README.md
+├── mcp/             MCP server (37 tools) untuk AI  → lihat mcp/README.md
 ├── brain/           Orchestrator WhatsApp ↔ LLM ↔ MCP → lihat brain/README.md
 ├── ecosystem.config.cjs     konfigurasi PM2 (deploy)
 └── package.json             script workspace (dev, build, deploy)

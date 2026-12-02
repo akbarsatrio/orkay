@@ -88,8 +88,9 @@ app.post('/webhook/wa', async (req, res) => {
 })
 
 const MAX_WEB_MESSAGE = 2000
-// Tool MCP yang hanya membaca. Tool lain (termasuk tool baru) dianggap mengubah data, jadi web app memuat ulang datanya.
-const READ_ONLY_TOOL = /^(get_|list_)|^(spending_by_category|monthly_summary|budget_status)$/
+// Tool MCP yang hanya membaca diberi awalan get_/list_. Tool lain (termasuk tool baru) dianggap mengubah data,
+// jadi web app memuat ulang datanya.
+const READ_ONLY_TOOL = /^(get_|list_)/
 
 // Halaman aktif di web app (konteks prompt). Dipangkas supaya tidak membengkakkan prompt.
 function webPage(page) {

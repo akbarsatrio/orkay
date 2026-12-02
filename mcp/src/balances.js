@@ -5,14 +5,16 @@ import { summarizeAllInvestments } from './investment.js'
 
 // Saldo per akun CASH (paham transfer + fee).
 // Akun paylater (utang/limit) & investasi (nilai portfolio dari snapshot) TIDAK punya saldo cash.
+// asOf (YYYY-MM-DD, opsional): saldo di akhir tanggal itu, hanya transaksi <= asOf yang dihitung.
 // Return { [accountId]: saldo }
-export function computeBalances(accounts, transactions) {
+export function computeBalances(accounts, transactions, asOf = null) {
   const map = {}
   for (const a of accounts) {
     if (a.kind === 'paylater' || a.kind === 'investment') continue
     map[a.id] = a.openingBalance || 0
   }
   for (const t of transactions) {
+    if (asOf && t.date.slice(0, 10) > asOf) continue
     if (t.type === 'transfer') {
       if (t.fromAccountId in map) map[t.fromAccountId] -= t.amount + (t.fee || 0)
       if (t.toAccountId in map) map[t.toAccountId] += t.amount

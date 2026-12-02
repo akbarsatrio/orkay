@@ -2,9 +2,11 @@ import { z } from 'zod'
 import { client } from '../client.js'
 import { resolveAccount } from '../resolve.js'
 import { text, safeTool, parseAmount, resolveDate } from '../util.js'
-import { formatRupiah, formatDate } from '../format.js'
+import { formatRupiah, formatSigned, formatDate } from '../format.js'
 import { summarizeInvestment, computeSnapshotSeries } from '../investment.js'
 import { computeBalances } from '../balances.js'
+import { periodParam, hasRange, resolveRange } from '../range.js'
+import { inRange } from '../analytics.js'
 
 // Ringkas satu snapshot jadi baris teks.
 function describeSnap(s) {
@@ -22,9 +24,12 @@ export function registerInvestmentTools(server) {
   server.tool(
     'get_investments',
     'Ringkasan seluruh rekening investasi: nilai portfolio, modal bersih, untung/rugi (mark-to-market), dan biaya. ' +
-      'Untung/rugi dihitung dari selisih nilai pasar, BUKAN bunga.',
-    {},
-    safeTool(async () => {
+      'Untung/rugi dihitung dari selisih nilai pasar, BUKAN bunga. Isi range/period/from-to untuk aktivitas sebuah ' +
+      'periode (setoran, tarikan, untung/rugi periode itu), sama dengan bagian Investasi di halaman Laporan web.',
+    {
+      ...periodParam,
+    },
+    safeTool(async (args) => {
       const { accounts, investmentSnapshots = [] } = await client.bootstrap()
       const invAccounts = accounts.filter((a) => a.kind === 'investment')
       if (!invAccounts.length) return text('Belum ada rekening investasi. Buat rekening tipe investasi dulu di web app.')
@@ -49,6 +54,30 @@ export function registerInvestmentTools(server) {
         `\nModal bersih: ${formatRupiah(tNet)}` +
         `\nUntung/rugi: ${sign}${formatRupiah(Math.abs(tRet))} (${totalPct >= 0 ? '+' : ''}${totalPct.toFixed(1)}%)`
       if (tFee + tTax > 0) out += `\nTotal biaya: ${formatRupiah(tFee + tTax)} (fee ${formatRupiah(tFee)} · tax ${formatRupiah(tTax)})`
+
+      if (hasRange(args)) {
+        const r = resolveRange(args)
+        let c = 0, w = 0, ret = 0, fee = 0, tax = 0
+        let rows = ''
+        for (const a of invAccounts) {
+          const inPeriod = computeSnapshotSeries(byAcc[a.id] || []).filter((s) => inRange(s, r))
+          if (!inPeriod.length) continue
+          let aC = 0, aW = 0, aR = 0
+          for (const s of inPeriod) {
+            aC += s.contribution || 0; aW += s.withdrawal || 0; aR += s.returnNet || 0
+            fee += s.fee || 0; tax += s.tax || 0
+          }
+          c += aC; w += aW; ret += aR
+          rows += `\n• ${a.name}: setor ${formatRupiah(aC)} · tarik ${formatRupiah(aW)} · untung/rugi ${formatSigned(aR)}`
+        }
+        out += `\n\nAktivitas ${r.label}:`
+        if (!rows) out += '\nTidak ada catatan investasi di periode ini.'
+        else {
+          out += rows +
+            `\nTotal: setor ${formatRupiah(c)} · tarik ${formatRupiah(w)} · untung/rugi ${formatSigned(ret)}`
+          if (fee + tax > 0) out += `\nBiaya periode ini: fee ${formatRupiah(fee)} · tax ${formatRupiah(tax)}`
+        }
+      }
       return text(out)
     })
   )
