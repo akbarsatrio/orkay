@@ -109,8 +109,8 @@ subprocess stdio — konfigurasi env diambil dari Brain.
 ### Laporan & budget
 | Tool | Fungsi |
 |---|---|
-| `spending_by_category` | Pengeluaran per kategori (per bulan) |
-| `monthly_summary` | Pemasukan vs pengeluaran + top kategori |
+| `spending_by_category` | Pengeluaran per kategori (per bulan `YYYY-MM` atau setahun `YYYY`) |
+| `monthly_summary` | Pemasukan vs pengeluaran + top kategori; untuk setahun (`YYYY`) plus rata-rata & rincian per bulan |
 | `budget_status` | Status budget tiap kategori |
 | `set_budget` | Set/ubah budget kategori |
 | `delete_budget` | Hapus budget kategori |

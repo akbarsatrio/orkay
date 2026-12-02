@@ -85,7 +85,7 @@ Fokus dibuat lewat ukuran di posisi yang sudah ada, bukan dengan memindah atau m
 | Dashboard | Aman nggak sampai gajian? | Proyeksi saldo sampai gajian, berwarna sesuai status (`positive`/`warning`/`negative`). |
 | Rekening | Uangku ada di mana | Kekayaan bersih (kartu yang sudah ada di `Accounts.jsx`). |
 | Investasi | Portofolio untung atau rugi | Total nilai portfolio (kartu yang sudah ada di `Investments.jsx`). |
-| Laporan | Uang ke mana bulan ini | Angka teratas yang sudah ada di halaman Laporan. |
+| Laporan | Uang ke mana bulan ini / tahun ini | Total pengeluaran periode terpilih. Toggle `Segmented` Bulanan/Tahunan di atas pemilih periode; mode Tahunan menambah bagian "Per Bulan" (grafik arus kas + tabel per bulan, nama bulan membuka laporan bulan itu) dan rata-rata pengeluaran per bulan sebagai caption angka raksasa. |
 | Transaksi | Catat cepat & cari transaksi | Tidak ada; fokusnya tombol tambah + daftar. |
 | Tagihan Rutin | Berapa tagihan tetap per bulan, mana yang belum dibayar | Total tagihan aktif / bulan. Jumlah tagihan aktif dan "menunggu konfirmasi" jadi satu baris di bawahnya; tombol Tambah di kanan. |
 | Anggaran | Masih aman belanja bulan ini? | **Terpakai** (total pengeluaran di kategori beranggaran) dengan bar total di bawahnya; total anggaran dan jumlah "lewat batas" jadi satu baris keterangan; tombol Atur di kanan. Baris kategori: nama + badge status (sisa < 0 "Lewat" `negative`, sisa tepat 0 "Pas!" `positive`, ≥ 85% "Hampir habis" `warning`), **Sisa** rata kanan (angka penentu keputusan), lalu bar selebar baris dengan "Terpakai / Limit". Bar normal `fg`, ≥ 85% `warning`, > 100% `negative`; tepat 100% belum lewat, tetap `warning` (aksen oranye tidak dipakai). |

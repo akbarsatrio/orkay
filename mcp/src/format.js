@@ -61,10 +61,11 @@ export function periodKey(year, month) {
   return `${year}-${String(month + 1).padStart(2, '0')}`
 }
 
-// Label periode "Maret 2026" dari "YYYY-MM".
+// Label periode: "Maret 2026" dari "YYYY-MM", "tahun 2026" dari "YYYY".
 export function periodLabel(period) {
   if (!period) return '-'
   const [y, m] = period.split('-').map(Number)
+  if (m === undefined) return `tahun ${y}`
   return `${monthNamesID[(m - 1 + 12) % 12]} ${y}`
 }
 

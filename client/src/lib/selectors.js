@@ -1,30 +1,43 @@
 import { monthShortID, formatDateShort, toISODate } from './format.js'
 import { installmentSchedule } from './installments.js'
 
+// Kunci periode untuk mencocokkan prefix tanggal ISO: "YYYY" (setahun) atau "YYYY-MM" (sebulan, month 0-11).
+export function periodKey(year, month) {
+  return month == null ? String(year) : `${year}-${String(month + 1).padStart(2, '0')}`
+}
+
 export function inMonth(iso, year, month) {
-  return iso.startsWith(`${year}-${String(month + 1).padStart(2, '0')}`)
+  return iso.startsWith(periodKey(year, month))
+}
+
+export function filterPeriod(transactions, key) {
+  return transactions.filter((t) => t.date.startsWith(key))
 }
 
 export function filterMonth(transactions, year, month) {
-  return transactions.filter((t) => inMonth(t.date, year, month))
+  return filterPeriod(transactions, periodKey(year, month))
 }
 
 export function sumBy(txs, type) {
   return txs.filter((t) => t.type === type).reduce((s, t) => s + t.amount, 0)
 }
 
-// Ringkasan bulan: income, expense, net
-export function monthlySummary(transactions, year, month) {
-  const txs = filterMonth(transactions, year, month)
+// Ringkasan periode (key dari periodKey): income, expense, net
+export function periodSummary(transactions, key) {
+  const txs = filterPeriod(transactions, key)
   const income = sumBy(txs, 'income')
   const expense = sumBy(txs, 'expense')
   return { income, expense, net: income - expense, count: txs.length }
 }
 
-// Breakdown pengeluaran per kategori -> [{name, value, color}]
+export function monthlySummary(transactions, year, month) {
+  return periodSummary(transactions, periodKey(year, month))
+}
+
+// Breakdown pengeluaran per kategori dalam periode (key dari periodKey) -> [{name, value, color}]
 // Biaya admin transfer (fee + feeCategoryId) ikut dihitung sebagai pengeluaran.
-export function categoryBreakdown(transactions, categoryMap, year, month) {
-  const txs = filterMonth(transactions, year, month)
+export function periodCategoryBreakdown(transactions, categoryMap, key) {
+  const txs = filterPeriod(transactions, key)
   const map = {}
   for (const t of txs) {
     if (t.type === 'expense') {
@@ -41,6 +54,10 @@ export function categoryBreakdown(transactions, categoryMap, year, month) {
       value,
     }))
     .sort((a, b) => b.value - a.value)
+}
+
+export function categoryBreakdown(transactions, categoryMap, year, month) {
+  return periodCategoryBreakdown(transactions, categoryMap, periodKey(year, month))
 }
 
 // Tren pengeluaran harian, rolling `days` hari terakhir sampai `ref` -> [{date, label, value}]
@@ -64,7 +81,7 @@ export function dailySpendingTrend(transactions, ref = new Date(), days = 30) {
   return arr
 }
 
-// Cashflow N bulan terakhir -> [{label, income, expense}]
+// Cashflow N bulan terakhir -> [{year, month, label, income, expense, count}]
 export function cashflowByMonth(transactions, monthsBack = 6, ref = new Date()) {
   const result = []
   for (let i = monthsBack - 1; i >= 0; i--) {
@@ -78,6 +95,7 @@ export function cashflowByMonth(transactions, monthsBack = 6, ref = new Date()) 
       label: monthShortID[m],
       income: sumBy(txs, 'income'),
       expense: sumBy(txs, 'expense'),
+      count: txs.length,
     })
   }
   return result

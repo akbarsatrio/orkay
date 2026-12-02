@@ -2,11 +2,21 @@ import { z } from 'zod'
 import { client } from '../client.js'
 import { resolveCategory } from '../resolve.js'
 import { text, safeTool, parseAmount } from '../util.js'
-import { formatRupiah, periodLabel, currentPeriod } from '../format.js'
+import { formatRupiah, periodLabel, currentPeriod, monthNamesID } from '../format.js'
 
-// Filter transaksi berdasarkan periode "YYYY-MM".
+// Periode laporan: bulan "YYYY-MM" atau setahun "YYYY". Budget tetap per bulan.
+const reportPeriod = z.string()
+  .regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/, 'Periode harus "YYYY-MM" atau "YYYY"')
+  .optional()
+  .describe('Bulan "YYYY-MM" atau setahun "YYYY" (default bulan ini)')
+const monthPeriod = z.string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Periode harus "YYYY-MM"')
+  .optional()
+  .describe('Bulan "YYYY-MM" (default bulan ini)')
+
+// Filter transaksi berdasarkan periode yang sudah divalidasi ("YYYY-MM" atau "YYYY") sebagai prefix tanggal.
 function inPeriod(tx, period) {
-  return typeof tx.date === 'string' && tx.date.slice(0, 7) === period
+  return typeof tx.date === 'string' && tx.date.startsWith(period)
 }
 
 function catName(categories, id) {
@@ -17,10 +27,10 @@ function catName(categories, id) {
 export function registerReportTools(server) {
   server.tool(
     'spending_by_category',
-    'Rincian pengeluaran per kategori pada suatu bulan (default bulan ini). ' +
+    'Rincian pengeluaran per kategori pada suatu bulan atau setahun penuh (default bulan ini). ' +
       'Pembelian cicilan (type installment) tidak dihitung; pembayaran termin (expense) dihitung.',
     {
-      period: z.string().optional().describe('Bulan "YYYY-MM" (default bulan ini)'),
+      period: reportPeriod,
     },
     safeTool(async (a) => {
       const { transactions, categories } = await client.bootstrap()
@@ -48,34 +58,51 @@ export function registerReportTools(server) {
 
   server.tool(
     'monthly_summary',
-    'Ringkasan bulanan: total pemasukan, pengeluaran, selisih (net), dan kategori pengeluaran teratas.',
+    'Ringkasan bulanan atau tahunan: total pemasukan, pengeluaran, selisih (net), dan kategori pengeluaran teratas. ' +
+      'Untuk setahun (period "YYYY") ada juga rata-rata pengeluaran per bulan dan pemasukan/pengeluaran tiap bulan.',
     {
-      period: z.string().optional().describe('Bulan "YYYY-MM" (default bulan ini)'),
+      period: reportPeriod,
     },
     safeTool(async (a) => {
       const { transactions, categories } = await client.bootstrap()
       const period = a.period || currentPeriod()
+      const yearly = period.length === 4
       let income = 0
       let expense = 0
       const byCat = {}
+      const byMonth = {} // "MM" -> { income, expense }, hanya bulan yang ada transaksinya
       for (const t of transactions) {
         if (!inPeriod(t, period)) continue
-        if (t.type === 'income') income += t.amount
-        else if (t.type === 'expense') {
+        const month = yearly ? (byMonth[t.date.slice(5, 7)] ||= { income: 0, expense: 0 }) : null
+        if (t.type === 'income') {
+          income += t.amount
+          if (month) month.income += t.amount
+        } else if (t.type === 'expense') {
           expense += t.amount
           byCat[t.categoryId] = (byCat[t.categoryId] || 0) + t.amount
+          if (month) month.expense += t.amount
         }
       }
       const top = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 3)
       const net = income - expense
+      const months = Object.keys(byMonth).sort()
 
       let out = `🗓️ *Ringkasan ${periodLabel(period)}*\n` +
         `\nPemasukan: ${formatRupiah(income)}` +
         `\nPengeluaran: ${formatRupiah(expense)}` +
         `\nSelisih: *${formatRupiah(net)}*${net < 0 ? ' (defisit)' : ''}`
+      // Rata-rata dibagi bulan yang ada transaksinya (sama dengan halaman Laporan web).
+      if (months.length) out += `\nRata-rata pengeluaran: ${formatRupiah(expense / months.length)}/bulan (${months.length} bulan)`
       if (top.length) {
         out += '\n\nTop pengeluaran:'
         for (const [id, amt] of top) out += `\n• ${catName(categories, id)}: ${formatRupiah(amt)}`
+      }
+      if (months.length) {
+        out += '\n\nPer bulan (masuk / keluar):'
+        for (const mm of months) {
+          const r = byMonth[mm]
+          out += `\n• ${monthNamesID[Number(mm) - 1].slice(0, 3)}: ${formatRupiah(r.income)} / ${formatRupiah(r.expense)}`
+        }
       }
       return text(out)
     })
@@ -85,7 +112,7 @@ export function registerReportTools(server) {
     'budget_status',
     'Status budget tiap kategori bulan ini: batas, terpakai, sisa, dan persentase.',
     {
-      period: z.string().optional().describe('Bulan "YYYY-MM" (default bulan ini)'),
+      period: monthPeriod,
     },
     safeTool(async (a) => {
       const { transactions, categories, budgets } = await client.bootstrap()

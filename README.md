@@ -27,8 +27,9 @@ yang sama dan langsung sinkron.
 - **Pay Later** — perhitungan tagihan (statement) otomatis berdasarkan billing cycle + pembayaran tagihan.
 - **Tagihan Rutin (Recurring)** — langganan bulanan (kos, internet, Netflix, dll) dengan konfirmasi per bulan.
 - **Budget** — batas pengeluaran per kategori + status pemakaian.
-- **Reports** — pengeluaran per kategori, ringkasan bulanan, tren, dan **ringkasan investasi**
-  (nilai portfolio, setoran/tarikan & untung-rugi bulan berjalan, per rekening).
+- **Reports** — laporan **bulanan & tahunan**: pengeluaran per kategori, pemasukan per sumber, perbandingan dengan
+  periode sebelumnya, rekap per bulan + rata-rata pengeluaran per bulan (mode tahunan), dan **ringkasan investasi**
+  (nilai portfolio, setoran/tarikan & untung-rugi periode terpilih, per rekening).
 - **Settings** — tanggal gajian (payDay) + opsi majukan ke hari kerja sebelumnya kalau jatuh di weekend/libur, tema (ikut sistem/terang/gelap), versi tampilan (baru/lama, disimpan per perangkat), mata uang.
 - **Tampilan baru & lama** — tampilan baru jadi default; tampilan lama dibekukan di `client/src/legacy/` selama masa transisi dan bisa dipilih di Settings. Arah desain ada di [`DESIGN.md`](./DESIGN.md).
 - **Asisten AI "Tanya Orkay"** — chat di semua halaman (tombol melayang di desktop, ikon di samping tombol sembunyikan saldo di HP) untuk mencatat transaksi, cek saldo, atau tanya soal halaman yang sedang dibuka. Pakai Brain yang sama dengan WhatsApp, percakapannya terpisah. Opsional, butuh `brain/` jalan.

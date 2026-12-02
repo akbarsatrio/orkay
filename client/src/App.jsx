@@ -32,7 +32,7 @@ const meta = {
   '/investments': { title: 'Investasi', subtitle: 'Portofolio & untung/rugi mark-to-market' },
   '/recurring': { title: 'Tagihan Rutin', subtitle: 'Pengeluaran tetap tiap bulan' },
   '/budgets': { title: 'Anggaran', subtitle: 'Batas pengeluaran per kategori' },
-  '/reports': { title: 'Laporan', subtitle: 'Rekap bulanan keuangan' },
+  '/reports': { title: 'Laporan', subtitle: 'Rekap bulanan & tahunan keuangan' },
   '/peta': { title: 'Peta Transaksi', subtitle: 'Di mana uang kamu keluar' },
   '/settings': { title: 'Pengaturan', subtitle: 'Kategori, sumber dana & payday' },
 }
