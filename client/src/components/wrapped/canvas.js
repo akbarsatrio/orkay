@@ -153,6 +153,9 @@ export function money(ctx, value, x, y, { size, color, rolls, hidden }) {
   digits(ctx, body, x + textWidth(ctx, 'Rp', rp) + size * RP_GAP, y, { size, color, rolls })
 }
 
+export const wordmarkWidth = (ctx, size) =>
+  textWidth(ctx, 'Rp', { size: size * RP_SCALE, weight: 600 }) + size * RP_GAP + textWidth(ctx, 'orkay', { size })
+
 // Wordmark "Rp orkay", susunan yang sama dengan components/Wordmark.jsx.
 export function wordmark(ctx, x, y, { size, color, rpColor, p }) {
   const rp = { size: size * RP_SCALE, weight: 600 }

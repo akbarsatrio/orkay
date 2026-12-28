@@ -1,6 +1,7 @@
 import { formatRupiahCompact, maskRupiah, monthShortID, toISODate } from '../../lib/format.js'
 import {
   CAP, CW, H, M, W, clamp01, digits, digitsWidth, ellipsize, fitLines, fitMoney, fitSize, label, money, text, textWidth, wordmark,
+  wordmarkWidth,
 } from './canvas.js'
 
 // Satu scene = satu slide:
@@ -496,8 +497,11 @@ function receipt({ year, expense, total, rows, counts }) {
         ctx.lineTo(right, y)
         ctx.stroke()
       }
-      wordmark(ctx, inner, 300, { size: 150, color, rpColor: c.bg })
-      text(ctx, String(year), right, 300, { size: 150, color, align: 'right' })
+      // Ada browser yang mengabaikan `condensed` di canvas: huruf jadi lebih lebar, jadi judul mengecil supaya tidak bertabrakan.
+      const headWidth = wordmarkWidth(ctx, 150) + textWidth(ctx, String(year), { size: 150 })
+      const head = Math.min(150, (150 * (right - inner - 48)) / headWidth)
+      wordmark(ctx, inner, 300, { size: head, color, rpColor: c.bg })
+      text(ctx, String(year), right, 300, { size: head, color, align: 'right' })
       rule(400)
       const pitch = Math.min(112, 800 / rows.length)
       rows.forEach((r, i) => {
