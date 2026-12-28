@@ -121,6 +121,54 @@ function count({ year, total, perDay, days, streak }) {
   }
 }
 
+// Batang per bulan, dipakai slide total pengeluaran & bulan paling sibuk. `tag` = teks di atas batang tertinggi.
+function monthBars(ctx, c, { months, top, bars, tag, tagP }) {
+  const base = 1680
+  const maxH = 780
+  const pitch = CW / 12
+  months.forEach((m, i) => {
+    const cx = M + (i + 0.5) * pitch
+    const isTop = m === top
+    const h = Math.max(6, (m.value / top.value) * maxH * bars[i].p)
+    fillRect(ctx, isTop ? c.mark : c.fg, cx - pitch * 0.41, base - h, pitch * 0.82, h, m.value ? 1 : 0.3)
+    label(ctx, m.label, cx, base + 54, { size: 32, color: c.fg, align: 'center', p: bars[i].p })
+    if (isTop && tag) {
+      const style = { size: 60 }
+      const half = textWidth(ctx, tag, style) / 2
+      const x = Math.min(W - M - half, Math.max(M + half, cx))
+      text(ctx, tag, x, base - h - 28, { ...style, color: c.fg, align: 'center', p: tagP })
+    }
+  })
+}
+
+// Mode share: pengganti total pengeluaran, dihitung dari jumlah transaksi.
+function busyMonth({ months, top }) {
+  const lines = seq(3)
+  const bars = seq(12)
+  const tag = { p: 0 }
+  return {
+    title: 'Bulan paling sibuk',
+    bars: 2,
+    wipe: 'bars',
+    sfx: [['thud', 0.25], ['pops', 0.85, 0.07, 12], ['ding', 2.3]],
+    say: () => `Bulan paling sibuk: ${top.name}, ${top.value} transaksi dicatat.`,
+    build(tl) {
+      tl.to(lines, { p: 1, stagger: 0.12 }, 0)
+        .to(bars, { p: 1, duration: 1.1, ease: 'expo.out', stagger: 0.07 }, 0.8)
+        .to(tag, { p: 1 }, 2.2)
+    },
+    draw(ctx, c) {
+      fillRect(ctx, c.bg, 0, 0, W, H)
+      label(ctx, 'Bulan paling sibuk', M, 260, { color: c.fg, p: lines[0].p })
+      const size = fitSize(ctx, top.name, CW, { size: 320 })
+      const y = 320 + CAP * size
+      text(ctx, top.name, M, y, { size, color: c.fg, p: lines[1].p })
+      label(ctx, `${top.value} transaksi dicatat`, M, y + 130, { size: 46, color: c.fg, p: lines[2].p })
+      monthBars(ctx, c, { months, top, bars, tag: String(top.value), tagP: tag.p })
+    },
+  }
+}
+
 function spend({ total, average, activeMonths, months, top }) {
   const rolls = seq(MONEY_ROLLS)
   const lines = seq(3)
@@ -147,28 +195,15 @@ function spend({ total, average, activeMonths, months, top }) {
       label(ctx, `Rata-rata ${maskRupiah(average, hidden)} per bulan`, M, y + 100, { size: 46, color: c.fg, p: lines[1].p })
       label(ctx, `dari ${activeMonths} bulan, paling besar ${top.name}`, M, y + 165, { size: 46, color: c.fg, p: lines[2].p })
 
-      const base = 1680
-      const maxH = 780
-      const pitch = CW / 12
-      months.forEach((m, i) => {
-        const cx = M + (i + 0.5) * pitch
-        const isTop = m === top
-        const h = Math.max(6, (m.value / top.value) * maxH * bars[i].p)
-        fillRect(ctx, isTop ? c.mark : c.fg, cx - pitch * 0.41, base - h, pitch * 0.82, h, m.value ? 1 : 0.3)
-        label(ctx, m.label, cx, base + 54, { size: 32, color: c.fg, align: 'center', p: bars[i].p })
-        if (isTop && !hidden) {
-          const str = formatRupiahCompact(m.value)
-          const style = { size: 60 }
-          const half = textWidth(ctx, str, style) / 2
-          const x = Math.min(W - M - half, Math.max(M + half, cx))
-          text(ctx, str, x, base - h - 28, { ...style, color: c.fg, align: 'center', p: tag.p })
-        }
-      })
+      monthBars(ctx, c, { months, top, bars, tag: hidden ? '' : formatRupiahCompact(top.value), tagP: tag.p })
     },
   }
 }
 
-function topCategory({ name, value, share }) {
+function topCategory({ name, value, share, counts }) {
+  const heading = counts ? 'Paling sering buat' : 'Paling banyak habis di'
+  const whole = counts ? 'dari semua catatan belanja' : 'dari semua pengeluaran'
+  const amount = (hidden) => (counts ? `${value} kali dicatat` : maskRupiah(value, hidden))
   const lines = seq(4)
   const fill = { v: 0 }
   const pct = Math.round(share * 100)
@@ -177,7 +212,7 @@ function topCategory({ name, value, share }) {
     bars: 2,
     wipe: 'circle',
     sfx: [['thud', 0.35], ['swell', 0.6, 1.6], ['ding', 2.1]],
-    say: (hidden) => `Paling banyak habis di ${name}: ${pct}% dari semua pengeluaran, ${maskRupiah(value, hidden)}.`,
+    say: (hidden) => `${heading} ${name}: ${pct}% ${whole}, ${amount(hidden)}.`,
     build(tl) {
       tl.to(lines[0], { p: 1 }, 0)
         .to(lines.slice(1, 3), { p: 1, duration: 0.9, ease: 'expo.out', stagger: 0.12 }, 0.25)
@@ -189,27 +224,31 @@ function topCategory({ name, value, share }) {
       const h = Math.min(1, fill.v) * H
       const { lines: words, size } = fitLines(ctx, name, CW, { size: 440 })
       splitPaint(ctx, c, [0, H - h, W, h], (color) => {
-        label(ctx, 'Paling banyak habis di', M, 260, { color, p: lines[0].p })
+        label(ctx, heading, M, 260, { color, p: lines[0].p })
         words.forEach((w, i) => text(ctx, w, M, 320 + CAP * size + i * size * 0.95, { size, color, p: lines[i + 1].p }))
         const pctSize = fitSize(ctx, `${pct}%`, CW, { size: 520 })
         text(ctx, `${Math.round(fill.v * 100)}%`, M, 1560, { size: pctSize, color, p: clamp01(fill.v * 20) })
-        label(ctx, 'dari semua pengeluaran', M, 1650, { color, p: lines[3].p })
-        label(ctx, maskRupiah(value, hidden), M, 1730, { color, p: lines[3].p })
+        label(ctx, whole, M, 1650, { color, p: lines[3].p })
+        label(ctx, amount(hidden), M, 1730, { color, p: lines[3].p })
       })
     },
   }
 }
 
-function categories({ items }) {
+function categories({ items, counts }) {
   const title = seq(2)
   const rows = seq(items.length)
-  const many = ['', '', '', 'Tiga', 'Empat', 'Lima'][items.length]
+  const many = `${['', '', '', 'Tiga', 'Empat', 'Lima'][items.length]} kategori ${counts ? 'paling sering' : 'terbesar'}`
+  const amountOf = (item, hidden) => {
+    if (counts) return `${item.value}×`
+    return hidden ? `${Math.round(item.share * 100)}%` : maskRupiah(item.value)
+  }
   return {
     title: 'Daftar kategori',
     bars: 2,
     wipe: 'side',
     sfx: [['thuds', 0.45, 0.35, items.length], ['ding', 0.45 + 0.35 * items.length]],
-    say: (hidden) => `${many} kategori terbesar: ${items.map((c) => `${c.name} ${hidden ? `${Math.round(c.share * 100)}%` : maskRupiah(c.value)}`).join(', ')}.`,
+    say: (hidden) => `${many}: ${items.map((c) => `${c.name} ${amountOf(c, hidden)}`).join(', ')}.`,
     build(tl) {
       // Dari urutan terakhir ke juara satu.
       tl.to(title, { p: 1, stagger: 0.12 }, 0)
@@ -219,10 +258,9 @@ function categories({ items }) {
       fillRect(ctx, c.bg, 0, 0, W, H)
       const heading = 'Ke mana perginya'
       text(ctx, heading, M, 300, { size: fitSize(ctx, heading, CW, { size: 150 }), color: c.fg, p: title[0].p })
-      label(ctx, `${many} kategori terbesar`, M, 380, { size: 46, color: c.fg, p: title[1].p })
-      const amountOf = (item) => (hidden ? `${Math.round(item.share * 100)}%` : maskRupiah(item.value))
+      label(ctx, many, M, 380, { size: 46, color: c.fg, p: title[1].p })
       const amountStyle = { size: 56, weight: 600, condensed: false }
-      const roomOf = (item) => CW - textWidth(ctx, amountOf(item), amountStyle) - 40
+      const roomOf = (item) => CW - textWidth(ctx, amountOf(item, hidden), amountStyle) - 40
       // Satu ukuran untuk semua nama: mengikuti nama terpanjang, tidak lebih kecil dari 60.
       const style = { size: Math.max(60, Math.min(...items.map((item) => fitSize(ctx, item.name, roomOf(item), { size: 92 })))) }
       const pitch = 1340 / items.length
@@ -230,24 +268,27 @@ function categories({ items }) {
         const { p } = rows[i]
         const y = 540 + i * pitch
         text(ctx, ellipsize(ctx, item.name, roomOf(item), style), M, y, { ...style, color: c.fg, p })
-        text(ctx, amountOf(item), W - M, y, { ...amountStyle, color: c.fg, align: 'right', p })
+        text(ctx, amountOf(item, hidden), W - M, y, { ...amountStyle, color: c.fg, align: 'right', p })
         fillRect(ctx, i === 0 ? c.mark : c.fg, M, y + 34, CW * (item.value / items[0].value) * p, i === 0 ? 96 : 48)
       })
     },
   }
 }
 
-function bigDay({ total, weekday, day, month, items }) {
+function bigDay({ total, weekday, day, month, items, counts }) {
+  const title = counts ? 'Hari paling sibuk' : 'Hari paling boros'
   const lines = seq(3)
   const dayRolls = seq(2)
   const rolls = seq(MONEY_ROLLS)
   const rows = seq(items.length + 1)
   return {
-    title: 'Hari paling boros',
+    title,
     bars: 2,
     wipe: 'up',
-    sfx: [['roll', 0.2, 1.4], ['roll', 1.3, 1.1], ['pops', 2.1, 0.14, items.length]],
-    say: (hidden) => `Hari paling boros: ${weekday}, ${day} ${month}, ${maskRupiah(total, hidden)} di luar tagihan rutin dan cicilan. Terbesar: ${items.map((i) => `${i.name} ${maskRupiah(i.amount, hidden)}`).join(', ')}.`,
+    sfx: [['roll', 0.2, 1.4], counts ? ['thud', 1.4] : ['roll', 1.3, 1.1], ['pops', 2.1, 0.14, items.length]],
+    say: (hidden) => (counts
+      ? `${title}: ${weekday}, ${day} ${month}, ${total} transaksi.`
+      : `${title}: ${weekday}, ${day} ${month}, ${maskRupiah(total, hidden)} di luar tagihan rutin dan cicilan. Terbesar: ${items.map((i) => `${i.name} ${maskRupiah(i.amount, hidden)}`).join(', ')}.`),
     build(tl) {
       tl.to(lines, { p: 1, stagger: 0.12 }, 0)
         .to(dayRolls, { p: 1, duration: 1.7, ease: 'power4.out', stagger: 0.2 }, 0.2)
@@ -256,12 +297,16 @@ function bigDay({ total, weekday, day, month, items }) {
     },
     draw(ctx, c, hidden) {
       fillRect(ctx, c.bg, 0, 0, W, H)
-      label(ctx, 'Hari paling boros', M, 260, { color: c.fg, p: lines[0].p })
+      label(ctx, title, M, 260, { color: c.fg, p: lines[0].p })
       text(ctx, weekday, M, 390, { size: 150, color: c.fg, p: lines[1].p })
       const size = (100 * CW) / digitsWidth(ctx, '00', 100)
       const y = 440 + CAP * size
       digits(ctx, String(day), M, y, { size, color: c.fg, rolls: dayRolls, flush: true })
       text(ctx, month, M, y + 170, { size: 190, color: c.fg, p: lines[2].p })
+      if (counts) {
+        text(ctx, `${total} transaksi`, M, y + 370, { size: 150, color: c.fg, p: rolls[0].p })
+        return
+      }
       const moneySize = fitMoney(ctx, total, CW, 170, hidden)
       const my = y + 230 + CAP * moneySize
       money(ctx, total, M, my, { size: moneySize, color: c.fg, rolls, hidden })
@@ -291,7 +336,7 @@ function tallyLayout(ctx, word, n, maxH) {
   }
 }
 
-function frequent({ note, count: times, total }) {
+function frequent({ note, count: times, total, counts }) {
   const lines = seq(2)
   // Satu kata = satu kali dicatat (dibatasi supaya tetap terbaca).
   const words = seq(Math.min(times, 240))
@@ -301,7 +346,7 @@ function frequent({ note, count: times, total }) {
     wipe: 'bars',
     // Paling banyak 40 bunyi, supaya ratusan kata tidak jadi dengung.
     sfx: [['pops', 0.4, 2 / Math.min(40, words.length), Math.min(40, words.length)], ['ding', 2.65]],
-    say: (hidden) => `Paling sering kamu catat: ${note}, ${times} kali, totalnya ${maskRupiah(total, hidden)}.`,
+    say: (hidden) => `Paling sering kamu catat: ${note}, ${times} kali${counts ? '' : `, totalnya ${maskRupiah(total, hidden)}`}.`,
     build(tl) {
       tl.to(lines[0], { p: 1 }, 0)
         .to(words, { p: 1, duration: 0.45, stagger: { amount: 2 } }, 0.35)
@@ -319,12 +364,16 @@ function frequent({ note, count: times, total }) {
       })
       const shown = Math.round((times * (latest + 1)) / words.length)
       text(ctx, `${shown}×`, M, 1600, { size: 460, color: c.fg, p: words[0].p })
-      label(ctx, `totalnya ${maskRupiah(total, hidden)}`, M, 1710, { color: c.fg, p: lines[1].p })
+      if (!counts) label(ctx, `totalnya ${maskRupiah(total, hidden)}`, M, 1710, { color: c.fg, p: lines[1].p })
     },
   }
 }
 
-function weekday({ days, top }) {
+function weekday({ days, top, counts }) {
+  const heading = counts ? 'Paling sering jajan tiap hari' : 'Paling boros tiap hari'
+  const average = (hidden) => (counts
+    ? `Rata-rata ${top.value.toLocaleString('id-ID', { maximumFractionDigits: 1 })} kali sehari`
+    : `Rata-rata ${maskRupiah(top.value, hidden)} sehari`)
   const lines = seq(4)
   const dots = seq(7)
   // Senin-Minggu dibaca kiri ke kanan: 2, 3, 2.
@@ -334,20 +383,20 @@ function weekday({ days, top }) {
     bars: 2,
     wipe: 'circle',
     sfx: [['thud', 0.15], ['pops', 0.7, 0.1, 7]],
-    say: (hidden) => `Belanja paling besar di hari ${top.name}, rata-rata ${maskRupiah(top.value, hidden)} sehari di luar tagihan rutin dan cicilan.`,
+    say: (hidden) => `${heading} ${top.name}. ${average(hidden)} di luar tagihan rutin dan cicilan.`,
     build(tl) {
       tl.to(lines, { p: 1, stagger: 0.12 }, 0)
         .to(dots, { p: 1, duration: 0.9, ease: 'back.out(1.6)', stagger: 0.1 }, 0.6)
     },
     draw(ctx, c, hidden) {
       fillRect(ctx, c.bg, 0, 0, W, H)
-      label(ctx, 'Paling boros tiap hari', M, 260, { color: c.fg, p: lines[0].p })
+      label(ctx, heading, M, 260, { color: c.fg, p: lines[0].p })
       const size = fitSize(ctx, top.name, CW, { size: 400 })
       const y = 320 + CAP * size
       text(ctx, top.name, M, y, { size, color: c.mark, p: lines[1].p })
-      label(ctx, `Rata-rata ${maskRupiah(top.value, hidden)} sehari`, M, y + 130, { size: 46, color: c.fg, p: lines[2].p })
+      label(ctx, average(hidden), M, y + 130, { size: 46, color: c.fg, p: lines[2].p })
       label(ctx, 'di luar tagihan rutin dan cicilan', M, y + 195, { size: 46, color: c.fg, p: lines[3].p })
-      // Luas lingkaran sebanding rata-rata belanja hari itu.
+      // Luas lingkaran sebanding rata-rata hari itu.
       days.forEach((d, i) => {
         const [dx, r] = spots[i]
         const cx = W / 2 + dx
@@ -402,7 +451,7 @@ function inOut({ income, expense, net }) {
   }
 }
 
-function receipt({ year, expense, rows }) {
+function receipt({ year, expense, total, rows, counts }) {
   const feed = { p: 0 }
   const rolls = seq(MONEY_ROLLS)
   return {
@@ -410,7 +459,7 @@ function receipt({ year, expense, rows }) {
     bars: 3,
     wipe: 'down',
     sfx: [['print', 0.1, 2, 12], ['roll', 2, 1.4], ['register', 3.5]],
-    say: (hidden) => `Struk ${year}. ${rows.map((r) => `${r.label}: ${r.value ?? maskRupiah(r.money, hidden)}`).join('. ')}. Total keluar ${maskRupiah(expense, hidden)}.`,
+    say: (hidden) => `Struk ${year}. ${rows.map((r) => `${r.label}: ${r.value ?? maskRupiah(r.money, hidden)}`).join('. ')}. ${counts ? `Total ${total} transaksi` : `Total keluar ${maskRupiah(expense, hidden)}`}.`,
     build(tl) {
       // Kertas keluar tersendat seperti printer struk.
       tl.to(feed, { p: 1, duration: 2, ease: 'steps(12)' }, 0.1)
@@ -461,12 +510,25 @@ function receipt({ year, expense, rows }) {
         text(ctx, ellipsize(ctx, value, room + 1, style), right, y, { ...style, color, align: 'right' })
       })
       rule(1310)
-      label(ctx, 'Total keluar', inner, 1400, { size: 46, color })
-      const size = fitMoney(ctx, expense, right - inner, 230, hidden)
-      money(ctx, expense, inner, 1440 + CAP * size, { size, color, rolls, hidden })
+      label(ctx, counts ? 'Total' : 'Total keluar', inner, 1400, { size: 46, color })
+      if (counts) {
+        const str = String(total)
+        const unit = { size: 110 }
+        const room = right - inner - textWidth(ctx, 'transaksi', unit) - 30
+        const size = Math.min(230, (230 * room) / digitsWidth(ctx, str, 230))
+        const y = 1440 + CAP * size
+        digits(ctx, str, inner, y, { size, color, rolls, flush: true })
+        text(ctx, 'transaksi', inner + digitsWidth(ctx, str, size) + 30, y, { ...unit, color, p: rolls[0].p })
+      } else {
+        const size = fitMoney(ctx, expense, right - inner, 230, hidden)
+        money(ctx, expense, inner, 1440 + CAP * size, { size, color, rolls, hidden })
+      }
       ctx.restore()
     },
   }
 }
 
-export const SCENES = { intro, count, spend, topCategory, categories, bigDay, frequent, weekday, inOut, receipt }
+// Mode share (`counts`) memakai slide yang sama dengan jumlah pencatatan sebagai angkanya; hanya total pengeluaran yang diganti.
+export const SCENES = {
+  intro, count, spend: (data) => (data.counts ? busyMonth(data) : spend(data)), topCategory, categories, bigDay, frequent, weekday, inOut, receipt,
+}

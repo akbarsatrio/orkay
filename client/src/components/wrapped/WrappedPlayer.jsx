@@ -13,8 +13,8 @@ gsap.registerPlugin(useGSAP)
 // Lebar panggung supaya slide 9:16 + kontrolnya muat setinggi layar. --chrome = judul halaman, tombol, dan bottom nav (HP).
 const STAGE_WIDTH = 'min(100%, max(16rem, calc((100dvh - var(--chrome)) * 9 / 16)))'
 
-/** Pemutar slide + panel simpan. `look` = { palette, hidden }, `music` = bunyi atau tidak, `children` = kontrol tampilan. */
-export default function WrappedPlayer({ story, look, music, children }) {
+/** Pemutar slide + panel simpan. `look` = { palette, hidden }, `music` = bunyi atau tidak, `modeLabel` = mode isi yang aktif. */
+export default function WrappedPlayer({ story, look, music, modeLabel, children }) {
   const canvasRef = useRef(null)
   const barsRef = useRef(null)
   const filmRef = useRef(null)
@@ -181,9 +181,7 @@ export default function WrappedPlayer({ story, look, music, children }) {
         <Card>
           <CardHeader
             title="Simpan"
-            subtitle={look.hidden
-              ? 'Nominal sedang disembunyikan, jadi di video dan gambar juga tidak kelihatan.'
-              : 'Nominal ikut kelihatan. Mau dibagikan tanpa nominal? Pakai tombol mata di kanan judul.'}
+            subtitle={`Video dan gambar disimpan dalam mode ${modeLabel}.`}
           />
           <CardBody>
             {job?.kind === 'video' ? (

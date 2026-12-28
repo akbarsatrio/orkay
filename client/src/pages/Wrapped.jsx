@@ -1,30 +1,54 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Clapperboard, Loader2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clapperboard, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { Button, Card, CardBody, CardHeader, Empty, Segmented, Toggle } from '../components/ui/index.jsx'
 import WrappedPlayer from '../components/wrapped/WrappedPlayer.jsx'
 import { PALETTES } from '../components/wrapped/palettes.js'
 import { loadFonts } from '../components/wrapped/canvas.js'
 import { useData } from '../context/DataContext.jsx'
 import { useBalanceVisibility } from '../context/BalanceVisibilityContext.jsx'
-import { buildWrapped, wrappedYears } from '../lib/wrapped.js'
+import { buildShareWrapped, buildWrapped, categoryKey, wrappedYears } from '../lib/wrapped.js'
+import { load, save } from '../lib/storage.js'
 
 const PALETTE_OPTIONS = Object.entries(PALETTES).map(([value, p]) => ({ value, label: p.label }))
 
+const MODES = {
+  show: { label: 'Tampil', hint: 'Nominal kelihatan di slide, video, dan gambar. Cocok buat disimpan sendiri.' },
+  censor: { label: 'Sensor', hint: 'Nominal ditutup, tapi persen, perbandingan, dan catatan belanja masih kelihatan.' },
+  share: { label: 'Aman dishare', hint: 'Tanpa uang sama sekali: isinya jumlah pencatatan dan kebiasaanmu.' },
+}
+const MODE_OPTIONS = Object.entries(MODES).map(([value, m]) => ({ value, label: m.label }))
+
 export default function Wrapped() {
   const { transactions, categoryMap } = useData()
-  const { hidden } = useBalanceVisibility()
+  const { hidden, setHidden } = useBalanceVisibility()
   const years = useMemo(() => wrappedYears(transactions), [transactions])
   const [yearIndex, setYearIndex] = useState(0)
   const [paletteKey, setPaletteKey] = useState('brand')
   const [music, setMusic] = useState(true)
+  const [share, setShare] = useState(false)
+  // Nama kategori/catatan yang tidak boleh tampil di mode share: [{ key, name }], diingat per perangkat.
+  const [concealed, setConcealed] = useState(() => load('wrappedConcealed', []))
   const [fontsReady, setFontsReady] = useState(false)
 
   useEffect(() => {
     loadFonts().then(() => setFontsReady(true))
   }, [])
+  useEffect(() => save('wrappedConcealed', concealed), [concealed])
+
+  // Tampil/Sensor memakai tombol mata yang sama dengan seluruh app; hanya mode share yang khusus halaman ini.
+  const mode = share ? 'share' : hidden ? 'censor' : 'show'
+  const changeMode = (next) => {
+    setShare(next === 'share')
+    if (next !== 'share') setHidden(next === 'censor')
+  }
 
   const year = years[yearIndex]
-  const story = useMemo(() => (year ? buildWrapped(transactions, categoryMap, year) : null), [transactions, categoryMap, year])
+  const story = useMemo(() => {
+    if (!year) return null
+    return share
+      ? buildShareWrapped(transactions, categoryMap, year, new Set(concealed.map((c) => c.key)))
+      : buildWrapped(transactions, categoryMap, year)
+  }, [transactions, categoryMap, year, share, concealed])
   const look = useMemo(() => ({ palette: PALETTES[paletteKey], hidden }), [paletteKey, hidden])
 
   if (!story) {
@@ -35,7 +59,31 @@ export default function Wrapped() {
   }
 
   return (
-    <WrappedPlayer story={story} look={look} music={music}>
+    <WrappedPlayer story={story} look={look} music={music} modeLabel={MODES[mode].label}>
+      <Card>
+        <CardHeader title="Isi slide" subtitle={MODES[mode].hint} />
+        <CardBody className="space-y-4">
+          <Segmented options={MODE_OPTIONS} value={mode} onChange={changeMode} />
+          {share && (story.names.length > 0 || concealed.length > 0) && (
+            <div>
+              <p className="text-[13px] text-muted">Nama yang ikut kelihatan. Ketuk yang mau disembunyikan, posisinya diganti urutan berikutnya.</p>
+              <div className="flex flex-wrap gap-2 mt-2">
+                {story.names.map((n) => (
+                  <Button key={n.key} variant="secondary" onClick={() => setConcealed([...concealed, n])} aria-label={`Sembunyikan ${n.name}`}>
+                    <Eye size={16} aria-hidden="true" />{n.name}
+                  </Button>
+                ))}
+                {concealed.map((n) => (
+                  <Button key={n.key} variant="ghost" onClick={() => setConcealed(concealed.filter((c) => c.key !== n.key))} aria-label={`Tampilkan lagi ${n.name}`}>
+                    <EyeOff size={16} aria-hidden="true" /><s>{n.name}</s>
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+        </CardBody>
+      </Card>
+
       <Card>
         <CardHeader title="Tampilan & suara" subtitle="Warna ikut ke video dan gambar, suara ikut ke video. Belum bunyi? Ketuk slidenya sekali." />
         <CardBody className="flex flex-wrap items-center gap-x-8 gap-y-3">

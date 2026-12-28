@@ -26,13 +26,19 @@ function longestStreak(days) {
   return best
 }
 
-function monthlyExpense(txs, year) {
+// Nilai per bulan menurut `valueOf(transaksi sebulan)`: total rupiah, atau jumlah transaksi di mode share.
+function byMonth(txs, year, valueOf) {
   const months = monthShortID.map((label, m) => ({
     label,
     name: monthNamesID[m],
-    value: sumBy(txs.filter((t) => t.date.startsWith(periodKey(year, m))), 'expense'),
+    value: valueOf(txs.filter((t) => t.date.startsWith(periodKey(year, m)))),
   }))
   return { months, top: months.reduce((a, b) => (b.value > a.value ? b : a)) }
+}
+
+function dayParts(iso) {
+  const date = new Date(iso + 'T00:00:00')
+  return { weekday: dayName(iso), day: date.getDate(), month: monthNamesID[date.getMonth()] }
 }
 
 function biggestDay(daily, categoryMap) {
@@ -47,12 +53,9 @@ function biggestDay(daily, categoryMap) {
     if (!best || total > best.total) best = { iso, items, total }
   }
   if (!best) return null
-  const date = new Date(best.iso + 'T00:00:00')
   return {
     total: best.total,
-    weekday: dayName(best.iso),
-    day: date.getDate(),
-    month: monthNamesID[date.getMonth()],
+    ...dayParts(best.iso),
     items: best.items
       .sort((a, b) => b.amount - a.amount)
       .slice(0, 3)
@@ -74,18 +77,18 @@ function mostFrequentNote(daily) {
   let best = null
   for (const [key, entry] of byNote) {
     if (!best || entry.count > best.count || (entry.count === best.count && entry.total > best.total)) {
-      best = { note: key[0].toUpperCase() + key.slice(1), ...entry }
+      best = { key, note: key[0].toUpperCase() + key.slice(1), ...entry }
     }
   }
   return best && best.count >= 3 ? best : null
 }
 
-// Rata-rata belanja per nama hari, dibagi jumlah hari itu di rentang pencatatan (hari tanpa belanja ikut dihitung).
-function weekdayAverages(daily, firstISO, lastISO) {
+// Rata-rata per nama hari, dibagi jumlah hari itu di rentang pencatatan (hari tanpa belanja ikut dihitung).
+function weekdayAverages(daily, firstISO, lastISO, valueOf) {
   const total = Array(7).fill(0)
   const seen = Array(7).fill(0)
   for (let iso = firstISO; iso <= lastISO; iso = nextDay(iso)) seen[weekdayIndex(iso)] += 1
-  for (const t of daily) total[weekdayIndex(t.date)] += t.amount
+  for (const t of daily) total[weekdayIndex(t.date)] += valueOf(t)
   const days = WEEKDAYS.map((name, i) => ({ name, value: seen[i] ? total[i] / seen[i] : 0 }))
   return { days, top: days.reduce((a, b) => (b.value > a.value ? b : a)) }
 }
@@ -93,6 +96,28 @@ function weekdayAverages(daily, firstISO, lastISO) {
 // Tahun yang punya transaksi, terbaru dulu.
 export function wrappedYears(transactions) {
   return [...new Set(transactions.map((t) => Number(t.date.slice(0, 4))))].sort((a, b) => b - a)
+}
+
+// Dasar yang sama untuk semua mode: rentang pencatatan dan dua slide pertama (tidak memuat uang).
+function overview(txs, year) {
+  const perDay = new Map()
+  for (const t of txs) perDay.set(t.date, (perDay.get(t.date) || 0) + 1)
+  const dates = [...perDay.keys()].sort()
+  const first = dates[0]
+  const last = dates[dates.length - 1]
+  const monthOf = (iso) => monthNamesID[Number(iso.slice(5, 7)) - 1]
+  const streak = longestStreak(dates)
+  return {
+    perDay,
+    first,
+    last,
+    streak,
+    activeMonths: new Set(dates.map((d) => d.slice(0, 7))).size,
+    slides: [
+      { id: 'intro', year, from: monthOf(first), to: monthOf(last) },
+      { id: 'count', year, total: txs.length, perDay, days: perDay.size, streak },
+    ],
+  }
 }
 
 /**
@@ -106,24 +131,17 @@ export function buildWrapped(transactions, categoryMap, year) {
 
   const summary = periodSummary(transactions, key)
   const daily = txs.filter(isDaily)
-  const perDay = new Map()
-  for (const t of txs) perDay.set(t.date, (perDay.get(t.date) || 0) + 1)
-  const dates = [...perDay.keys()].sort()
-  const first = dates[0]
-  const last = dates[dates.length - 1]
-  const monthOf = (iso) => monthNamesID[Number(iso.slice(5, 7)) - 1]
-  const activeMonths = new Set(dates.map((d) => d.slice(0, 7))).size
-
-  const slides = [
-    { id: 'intro', year, from: monthOf(first), to: monthOf(last) },
-    { id: 'count', year, total: txs.length, perDay, days: perDay.size, streak: longestStreak(perDay.keys()) },
-  ]
+  const { first, last, activeMonths, slides } = overview(txs, year)
 
   if (summary.expense > 0) {
     const categories = periodCategoryBreakdown(transactions, categoryMap, key)
       .map((c) => ({ name: c.name, value: c.value, share: c.value / summary.expense }))
     slides.push({
-      id: 'spend', total: summary.expense, average: summary.expense / activeMonths, activeMonths, ...monthlyExpense(txs, year),
+      id: 'spend',
+      total: summary.expense,
+      average: summary.expense / activeMonths,
+      activeMonths,
+      ...byMonth(txs, year, (month) => sumBy(month, 'expense')),
     })
     slides.push({ id: 'topCategory', ...categories[0] })
     if (categories.length >= 3) slides.push({ id: 'categories', items: categories.slice(0, 5) })
@@ -133,7 +151,7 @@ export function buildWrapped(transactions, categoryMap, year) {
   if (bigDay) slides.push({ id: 'bigDay', ...bigDay })
   const frequent = mostFrequentNote(daily)
   if (frequent) slides.push({ id: 'frequent', ...frequent })
-  const weekday = daily.length ? weekdayAverages(daily, first, last) : null
+  const weekday = daily.length ? weekdayAverages(daily, first, last, (t) => t.amount) : null
   if (weekday) slides.push({ id: 'weekday', ...weekday })
 
   if (summary.income > 0 && summary.expense > 0) slides.push({ id: 'inOut', ...summary })
@@ -154,4 +172,69 @@ export function buildWrapped(transactions, categoryMap, year) {
   })
 
   return { year, slides }
+}
+
+export const categoryKey = (id) => `c:${id}`
+export const noteKey = (note) => `n:${note}`
+
+/**
+ * Wrapped yang aman dibagikan: cerita kebiasaan, semua angkanya jumlah pencatatan (`counts: true`). Nominal sengaja tidak
+ * pernah masuk ke hasilnya, jadi tidak ada yang bisa bocor lewat slide, grafik, atau teks pembaca layar.
+ * `hiddenKeys` = Set categoryKey/noteKey yang tidak boleh tampil; posisinya diisi urutan berikutnya.
+ * `names` = nama pribadi yang sedang tampil, untuk dipilih mana yang disembunyikan.
+ */
+export function buildShareWrapped(transactions, categoryMap, year, hiddenKeys) {
+  const txs = filterPeriod(transactions, periodKey(year))
+  if (!txs.length) return null
+  const { perDay, first, last, streak, slides } = overview(txs, year)
+  const counts = true
+
+  slides.push({ id: 'spend', counts, ...byMonth(txs, year, (month) => month.length) })
+
+  const expenses = txs.filter((t) => t.type === 'expense')
+  const perCategory = new Map()
+  for (const t of expenses) perCategory.set(t.categoryId, (perCategory.get(t.categoryId) || 0) + 1)
+  const categories = [...perCategory]
+    .filter(([id]) => !hiddenKeys.has(categoryKey(id)))
+    .map(([id, value]) => ({ key: categoryKey(id), name: categoryMap[id]?.name || 'Lainnya', value, share: value / expenses.length }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 5)
+  if (categories.length) slides.push({ id: 'topCategory', counts, ...categories[0] })
+  if (categories.length >= 3) slides.push({ id: 'categories', counts, items: categories })
+
+  const [busiest, total] = [...perDay].reduce((a, b) => (b[1] > a[1] ? b : a))
+  const bigDay = { total, ...dayParts(busiest), items: [] }
+  slides.push({ id: 'bigDay', counts, ...bigDay })
+
+  const daily = txs.filter(isDaily)
+  // Catatan dari kategori yang disembunyikan ikut disembunyikan.
+  const frequent = mostFrequentNote(daily.filter((t) => !hiddenKeys.has(categoryKey(t.categoryId))
+    && !hiddenKeys.has(noteKey(t.note?.trim().toLowerCase()))))
+  if (frequent) slides.push({ id: 'frequent', counts, note: frequent.note, count: frequent.count })
+  const weekday = daily.length ? weekdayAverages(daily, first, last, () => 1) : null
+  if (weekday) slides.push({ id: 'weekday', counts, ...weekday })
+
+  slides.push({
+    id: 'receipt',
+    counts,
+    year,
+    total: txs.length,
+    rows: [
+      { label: 'Hari mencatat', value: String(perDay.size) },
+      streak > 1 && { label: 'Berturut-turut', value: `${streak} hari` },
+      categories.length > 0 && { label: 'Kategori tersering', value: categories[0].name },
+      { label: 'Hari paling sibuk', value: `${bigDay.day} ${bigDay.month}` },
+      frequent && { label: 'Paling sering', value: `${frequent.note} ${frequent.count}×` },
+      weekday && { label: 'Hari jajan', value: weekday.top.name },
+    ].filter(Boolean),
+  })
+
+  return {
+    year,
+    slides,
+    names: [
+      ...categories.map((c) => ({ key: c.key, name: c.name })),
+      ...(frequent ? [{ key: noteKey(frequent.key), name: frequent.note }] : []),
+    ],
+  }
 }

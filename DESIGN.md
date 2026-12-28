@@ -189,7 +189,11 @@ Rekap setahun yang diputar seperti story (permintaan owner: seperti Spotify Wrap
   lagu berlisensi. Durasi slide kelipatan birama dan ketukan pertama jatuh di tengah peralihan. Tiap gerak punya bunyinya:
   detik odometer, pop per kata/batang/lingkaran, desis peralihan, printer struk, mesin kasir (`sfx` di `scenes.js`). Satu
   saklar **Musik & efek suara** (default menyala) untuk pratinjau dan video. Browser menahan suara sampai halaman diketuk.
-- **Nominal** ikut tombol sembunyikan saldo, termasuk di PNG dan video; daftar kategori menampilkan persen sebagai gantinya.
+- **Tiga mode isi (keputusan owner)**: **Tampil** dan **Sensor** mengikuti tombol sembunyikan saldo (daftar kategori
+  menampilkan persen saat disensor); **Aman dishare** mengganti cerita uang jadi kebiasaan: semua angkanya jumlah
+  pencatatan, tanpa Rp, tanpa rincian belanja, tanpa slide masuk & keluar. Nominal tidak pernah masuk ke data slidenya
+  (`buildShareWrapped`), jadi bukan sekadar ditutupi. Nama kategori dan catatan bisa disembunyikan satu per satu dan
+  diganti urutan berikutnya; pilihannya disimpan per perangkat. Berlaku juga untuk PNG dan video.
 - `prefers-reduced-motion`: tidak diputar otomatis dan mulai dari slide diam; tombol Putar tetap ada.
 
 ### Baris tagihan
