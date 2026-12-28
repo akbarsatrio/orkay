@@ -31,6 +31,7 @@ yang sama dan langsung sinkron.
 - **Reports** — laporan **bulanan & tahunan**: pengeluaran per kategori, pemasukan per sumber, perbandingan dengan
   periode sebelumnya, rekap per bulan + rata-rata pengeluaran per bulan (mode tahunan), dan **ringkasan investasi**
   (nilai portfolio, setoran/tarikan & untung-rugi periode terpilih, per rekening).
+- **Wrapped** — rekap setahun dalam 10 slide beranimasi (GSAP) dengan musik & efek suara orisinal yang disintesis di browser (bisa dimatikan), dua pilihan warna, bisa disimpan sebagai **video** (MP4 1080×1920) atau **PNG per slide**. Semua dibuat di browser, data tidak dikirim ke mana pun. Nominal ikut tombol sembunyikan saldo. Video butuh HTTPS/localhost dan browser dengan WebCodecs; kalau H.264 tidak didukung hasilnya WebM, dan kalau encoder audionya tidak ada videonya tanpa suara.
 - **Settings** — tanggal gajian (payDay) + opsi majukan ke hari kerja sebelumnya kalau jatuh di weekend/libur, tema (ikut sistem/terang/gelap), versi tampilan (baru/lama, disimpan per perangkat), mata uang.
 - **Tampilan baru & lama** — tampilan baru jadi default; tampilan lama dibekukan di `client/src/legacy/` selama masa transisi dan bisa dipilih di Settings. Arah desain ada di [`DESIGN.md`](./DESIGN.md).
 - **Asisten AI "Tanya Orkay"** — chat di semua halaman (tombol melayang di desktop, ikon di samping tombol sembunyikan saldo di HP) untuk mencatat transaksi, cek saldo, atau tanya soal halaman yang sedang dibuka. Pakai Brain yang sama dengan WhatsApp, percakapannya terpisah. Opsional, butuh `brain/` jalan.
@@ -81,7 +82,7 @@ Tiga komponen tambahan (masing-masing punya README sendiri):
 
 | Layer | Teknologi |
 |---|---|
-| **Client** | React 18, Vite 5, Tailwind CSS 3, React Router, Recharts, lucide-react, react-markdown + remark-gfm (balasan asisten AI) |
+| **Client** | React 18, Vite 5, Tailwind CSS 3, React Router, Recharts, lucide-react, react-markdown + remark-gfm (balasan asisten AI), GSAP + mediabunny (Wrapped) |
 | **Server** | Node.js, Express, MySQL (`mysql2/promise`) |
 | **AI layer** | `@modelcontextprotocol/sdk` (MCP), `openai` SDK → 9Router (OpenAI-compatible) |
 | **Auth** | PIN + token HMAC (sesi personal single-user) |
@@ -94,11 +95,11 @@ Tiga komponen tambahan (masing-masing punya README sendiri):
 economic-analytic/
 ├── client/          React + Vite (web app)
 │   └── src/
-│       ├── pages/           Dashboard, Transactions, Accounts, Investments, Recurring, Budgets, Reports, Settings (tampilan baru)
+│       ├── pages/           Dashboard, Transactions, Accounts, Investments, Recurring, Budgets, Reports, Wrapped, Settings (tampilan baru)
 │       ├── components/      UI + form + modal (tampilan baru)
 │       ├── legacy/          tampilan lama yang dibekukan (hapus folder ini saat transisi selesai)
 │       ├── context/         DataContext (state global)
-│       └── lib/             format, paylater, installments, recurring, investment (logic bisnis)
+│       └── lib/             format, paylater, installments, recurring, investment, wrapped (logic bisnis)
 ├── server/          Express + MySQL (backend + REST API)
 │   ├── routes/              categories, accounts, transactions, recurring, budgets, installments, paylater, investments, ...
 │   ├── lib/                 investment (kalkulasi mark-to-market)

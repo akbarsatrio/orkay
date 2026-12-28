@@ -24,6 +24,8 @@ import { useIsMobile } from './components/ui/SwipeRow.jsx'
 
 // Peta dimuat terpisah: mapbox-gl besar dan hanya dibutuhkan di menu ini.
 const TransactionMap = lazy(() => import('./pages/TransactionMap.jsx'))
+// Wrapped dimuat terpisah: GSAP hanya dipakai di sini.
+const Wrapped = lazy(() => import('./pages/Wrapped.jsx'))
 
 const meta = {
   '/': { title: 'Dashboard', subtitle: 'Ringkasan keuangan kamu' },
@@ -34,6 +36,7 @@ const meta = {
   '/budgets': { title: 'Anggaran', subtitle: 'Batas pengeluaran per kategori' },
   '/reports': { title: 'Laporan', subtitle: 'Rekap bulanan & tahunan keuangan' },
   '/peta': { title: 'Peta Transaksi', subtitle: 'Di mana uang kamu keluar' },
+  '/wrapped': { title: 'Wrapped', subtitle: 'Rekap setahun yang bisa diputar' },
   '/settings': { title: 'Pengaturan', subtitle: 'Kategori, sumber dana & payday' },
 }
 
@@ -89,6 +92,14 @@ export default function App() {
         element={(
           <Suspense fallback={<p className="h-full flex items-center justify-center gap-2 text-sm text-muted"><Loader2 size={16} className="animate-spin" aria-hidden="true" /> Memuat peta…</p>}>
             <TransactionMap />
+          </Suspense>
+        )}
+      />
+      <Route
+        path="/wrapped"
+        element={(
+          <Suspense fallback={<p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={16} className="animate-spin" aria-hidden="true" /> Memuat Wrapped…</p>}>
+            <Wrapped />
           </Suspense>
         )}
       />

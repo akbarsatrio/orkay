@@ -49,7 +49,7 @@ bahasa visual editorial berbasis angka besar, dial **ENERGY 3 / RHYTHM 2 / MOTIO
 |---|---|---|
 | ENERGY | 3 | Berani lewat **tipografi**, bukan lewat warna, glow, atau animasi: kontras ukuran ekstrem antara angka dan label. |
 | RHYTHM | 2 | Struktur konsisten; pemecahnya adalah satu angka raksasa per layar yang mematahkan grid. |
-| MOTION | 1 | Feedback saja: hover, tekan, buka/tutup sheet dan modal. Tidak ada animasi scroll, angka berhitung, atau loop. |
+| MOTION | 1 | Feedback saja: hover, tekan, buka/tutup sheet dan modal. Tidak ada animasi scroll, angka berhitung, atau loop. Pengecualian (keputusan owner): halaman Wrapped, lihat bagian "Wrapped". |
 
 ---
 
@@ -91,6 +91,7 @@ Fokus dibuat lewat ukuran di posisi yang sudah ada, bukan dengan memindah atau m
 | Anggaran | Masih aman belanja bulan ini? | **Terpakai** (total pengeluaran di kategori beranggaran) dengan bar total di bawahnya; total anggaran dan jumlah "lewat batas" jadi satu baris keterangan; tombol Atur di kanan. Baris kategori: nama + badge status (sisa < 0 "Lewat" `negative`, sisa tepat 0 "Pas!" `positive`, ≥ 85% "Hampir habis" `warning`), **Sisa** rata kanan (angka penentu keputusan), lalu bar selebar baris dengan "Terpakai / Limit". Bar normal `fg`, ≥ 85% `warning`, > 100% `negative`; tepat 100% belum lewat, tetap `warning` (aksen oranye tidak dipakai). |
 | Settings | Ubah pengaturan | Tidak ada. Bergaya menu pengaturan HP (keputusan owner), datar tanpa kotak (gaya Android). Menu dikelompokkan (Tampilan; Keuangan; Zona Berbahaya); tiap baris: ikon 34px, nama, nilai sekarang di kanan (mis. "Ikut sistem", "Tgl 28", jumlah kategori). **HP & tablet:** `/settings` = menu, tiap baris membuka sub-layar `/settings/:section` dengan tombol kembali di Topbar. **Desktop:** menu di kiri (bagian aktif disorot), isi bagian di kanan; `/settings` membuka Versi tampilan. Pilihan tunggal (versi tampilan, tema) berupa daftar baris dengan centang, bukan `Segmented`. Destroy Data membuka dialog, bukan sub-layar. Bagian didefinisikan di `lib/settingsSections.js`. |
 | Peta Transaksi | Di mana uang paling banyak keluar | Peta itu sendiri; angka **Total berlokasi** (`large`) di panel kanan bersama cakupan "N dari M transaksi punya lokasi" supaya peta tidak terlihat lengkap padahal belum. Detail di bagian "Peta Transaksi" di bawah. |
+| Wrapped | Setahun ini uangku ke mana saja, dan mana yang mau dibagikan | Berbeda di tiap slide. Detail di bagian "Wrapped" di bawah. |
 
 ### Peta Transaksi
 
@@ -164,6 +165,32 @@ Fokus dibuat lewat ukuran di posisi yang sudah ada, bukan dengan memindah atau m
   Peta), dan mematikannya menghapus lokasi. Isi: cari tempat (tempat yang pernah dipakai muncul duluan, ikon riwayat),
   atau Lokasi saat ini lalu pilih nama dari tempat terdekat. "Tetap di sini" mempertahankan lokasi untuk transaksi
   berikutnya.
+
+### Wrapped
+
+Rekap setahun yang diputar seperti story (permintaan owner: seperti Spotify Wrapped), khusus halaman ini dialnya
+**ENERGY 3 / RHYTHM 3 / MOTION 3**. Bentuknya tetap milik Orkay: angka raksasa Instrument Sans `wdth` 75, "Rp" kecil rata atas.
+
+- **Sepuluh slide**: pembuka, jumlah transaksi, total pengeluaran, kategori teratas, daftar kategori, hari paling boros,
+  paling sering dicatat, hari paling jajan, masuk & keluar, struk setahun. Slide yang datanya tidak ada dilewati. Angkanya
+  dari `lib/wrapped.js`; total pengeluaran & pemasukan memakai selector yang sama dengan Laporan.
+- **Setiap gerak mewakili datanya**: digit berputar seperti odometer; satu kotak = satu hari; tinggi isian = persentase
+  kategori; satu kata = satu kali dicatat; luas lingkaran = rata-rata belanja hari itu; batas dua bidang = porsi masuk
+  dibanding keluar; struk keluar tersendat seperti dari printer. Tidak ada gerak yang berulang tanpa henti.
+- "Hari paling boros", "paling sering dicatat", dan "hari paling jajan" tidak menghitung tagihan rutin & cicilan, supaya
+  jawabannya bukan sekadar tanggal bayar kos.
+- **Dua warna (keputusan owner), dipilih di halaman**: **Orkay** = hitam, putih, dan oranye bata penuh bergantian;
+  **Rame** = kuning, hijau, merah, pink, biru, krem, satu pasangan per slide (di luar palet app, hanya untuk Wrapped).
+  Slide bersebelahan tidak boleh sewarna supaya peralihannya terlihat. Teks kecil >= 4.5:1; warna `mark` di atas latar
+  >= 3:1 dan hanya untuk bidang atau huruf besar. Nilainya di `components/wrapped/palettes.js`.
+- **Satu penggambar untuk semua hasil**: slide digambar ke canvas 1080x1920 dari posisi timeline GSAP
+  (`components/wrapped/film.js`), jadi pratinjau, PNG, dan video selalu sama. Video dibuat frame per frame, bukan rekam layar.
+- **Musik & efek suara (permintaan owner)**: orisinal, disintesis di browser (`components/wrapped/music.js`), 96 BPM, bukan
+  lagu berlisensi. Durasi slide kelipatan birama dan ketukan pertama jatuh di tengah peralihan. Tiap gerak punya bunyinya:
+  detik odometer, pop per kata/batang/lingkaran, desis peralihan, printer struk, mesin kasir (`sfx` di `scenes.js`). Satu
+  saklar **Musik & efek suara** (default menyala) untuk pratinjau dan video. Browser menahan suara sampai halaman diketuk.
+- **Nominal** ikut tombol sembunyikan saldo, termasuk di PNG dan video; daftar kategori menampilkan persen sebagai gantinya.
+- `prefers-reduced-motion`: tidak diputar otomatis dan mulai dari slide diam; tombol Putar tetap ada.
 
 ### Baris tagihan
 
@@ -337,7 +364,7 @@ Menu, urutan menu, dan isinya tetap. Gayanya:
 - **Sidebar (desktop) gelap** (`rail`, hitam di tema terang, abu arang di tema gelap): identitas shell dan pemisah tegas
   antara navigasi dan konten putih. Isi: logo + "Orkay" besar, tombol **Tambah Transaksi** oranye, menu dalam dua kelompok
   (harian: Dashboard, Transaksi, Rekening, Investasi; perencanaan: Tagihan Rutin, Anggaran, Laporan, Peta Transaksi,
-  Pengaturan; urutan tetap, Peta Transaksi ditambahkan owner), menu aktif berlatar abu gelap dengan ikon oranye, lalu
+  Wrapped, Pengaturan; urutan tetap, Peta Transaksi dan Wrapped ditambahkan owner), menu aktif berlatar abu gelap dengan ikon oranye, lalu
   Kunci Aplikasi.
 - **Bottom nav (HP)**: latar solid, garis tipis di atas, dan **tombol tambah bulat oranye yang melayang** di tengah
   (keputusan owner: tombol melayang adalah penegasan keras bahwa mencatat transaksi adalah aksi inti).

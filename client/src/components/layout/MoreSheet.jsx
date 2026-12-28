@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
-import { TrendingUp, Repeat, Target, FileBarChart, MapPinned, Settings, LogOut, X } from 'lucide-react'
+import { TrendingUp, Repeat, Target, FileBarChart, MapPinned, Clapperboard, Settings, LogOut, X } from 'lucide-react'
 import { clearToken } from '../../lib/api.js'
 
 const moreNav = [
@@ -9,6 +9,7 @@ const moreNav = [
   { to: '/budgets', label: 'Anggaran', icon: Target },
   { to: '/reports', label: 'Laporan', icon: FileBarChart },
   { to: '/peta', label: 'Peta Transaksi', icon: MapPinned },
+  { to: '/wrapped', label: 'Wrapped', icon: Clapperboard },
   { to: '/settings', label: 'Pengaturan', icon: Settings },
 ]
 
