@@ -9,7 +9,7 @@ import { config } from './config.js'
 import { createToken, checkPin, requireAuth, loginRateLimit, resetRateLimit } from './auth.js'
 
 import categories from './routes/categories.js'
-import accounts from './routes/accounts.js'
+import accounts, { toClient as accountToClient } from './routes/accounts.js'
 import incomeSources from './routes/incomeSources.js'
 import transactions from './routes/transactions.js'
 import recurring from './routes/recurring.js'
@@ -61,7 +61,7 @@ app.get('/api/bootstrap', wrap(async (req, res) => {
   ])
   res.json({
     categories: categoriesRows,
-    accounts: accountsRows,
+    accounts: accountsRows.map(accountToClient),
     incomeSources: incomeRows,
     transactions: txRows,
     recurring: recRows.map(parseRecurring),

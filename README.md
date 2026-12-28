@@ -15,7 +15,8 @@ yang sama dan langsung sinkron.
 - **Dashboard** — ringkasan kekayaan bersih, saldo tiap rekening, tagihan mendatang.
 - **Transaksi** — catat pengeluaran, pemasukan, dan transfer antar rekening (dengan biaya admin opsional).
 - **Rekening** — rekening cash (bank, e-wallet, tunai), **pay later / kartu kredit** dengan
-  limit & siklus tagihan, dan **investasi / portofolio**.
+  limit & siklus tagihan, dan **investasi / portofolio**. Rekening cash & investasi bisa **dikunci**
+  (mis. tabungan, dana darurat): saldonya tetap masuk kekayaan bersih, tapi tidak dihitung di proyeksi sampai gajian.
 - **Investasi** — pelacakan portofolio berbasis **mark-to-market** (bukan bunga): catat setoran,
   tarikan, dan nilai portfolio tiap periode; hitung untung/rugi otomatis dari selisih nilai pasar.
   - **Setor/tarik** otomatis membuat transfer dari/ke rekening cash → saldo cash tetap akurat.

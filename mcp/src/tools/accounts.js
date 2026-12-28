@@ -16,11 +16,13 @@ import { installmentSchedule } from '../installments.js'
 import { netWorthTrend } from '../selectors.js'
 
 const isCash = (a) => a.kind !== 'paylater' && a.kind !== 'investment'
+const lockedTag = (a) => (a.locked ? ' (dikunci)' : '')
 
 export function registerAccountTools(server) {
   server.tool(
     'get_balances',
     'Saldo semua rekening cash (dengan total), nilai tiap rekening investasi, dan pemakaian limit tiap pay later. ' +
+      'Rekening bertanda (dikunci) tidak dihitung di proyeksi gajian. ' +
       'Isi asOf untuk saldo rekening cash di akhir tanggal tertentu (mis. "saldo BCA akhir bulan lalu").',
     {
       asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'asOf harus YYYY-MM-DD').optional()
@@ -36,7 +38,7 @@ export function registerAccountTools(server) {
         let total = 0
         for (const acc of cash) {
           total += bals[acc.id] || 0
-          out += `\n• ${acc.name}: ${formatRupiah(bals[acc.id] || 0)}`
+          out += `\n• ${acc.name}${lockedTag(acc)}: ${formatRupiah(bals[acc.id] || 0)}`
         }
         out += `\n———\nTotal cash: *${formatRupiah(total)}*` +
           '\n(Nilai investasi & utang pay later per tanggal lampau tidak tersedia di tool ini.)'
@@ -52,7 +54,7 @@ export function registerAccountTools(server) {
       let totalCash = 0
       for (const acc of cash) {
         totalCash += bals[acc.id] || 0
-        out += `\n• ${acc.name}: ${formatRupiah(bals[acc.id] || 0)}`
+        out += `\n• ${acc.name}${lockedTag(acc)}: ${formatRupiah(bals[acc.id] || 0)}`
       }
       out += `\nTotal cash: *${formatRupiah(totalCash)}*`
       if (investment.length) {
@@ -63,7 +65,7 @@ export function registerAccountTools(server) {
         for (const acc of investment) {
           const sum = summarizeInvestment(byAcc[acc.id] || [])
           totalInv += sum.marketValue
-          out += `\n• ${acc.name}: ${formatRupiah(sum.marketValue)} (untung/rugi ${formatSigned(sum.cumulativeReturn)})`
+          out += `\n• ${acc.name}${lockedTag(acc)}: ${formatRupiah(sum.marketValue)} (untung/rugi ${formatSigned(sum.cumulativeReturn)})`
         }
         out += `\nTotal investasi: ${formatRupiah(totalInv)}`
       }

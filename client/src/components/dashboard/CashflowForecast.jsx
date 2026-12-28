@@ -30,7 +30,8 @@ function narrative(forecast, includeBurn) {
     : 'Aman menutup semua tagihan sampai gajian.'
 }
 
-export default function CashflowForecast({ totalBalance, bills, transactions, paydayISO, daysToPay, now, hidden }) {
+// balance = saldo awal proyeksi (kekayaan bersih tanpa rekening dikunci, lihat forecastBalance di DataContext).
+export default function CashflowForecast({ balance, lockedAccounts = [], bills, transactions, paydayISO, daysToPay, now, hidden }) {
   const [method, setMethod] = useState('weekpart')
   const [includeBurn, setIncludeBurn] = useState(true)
 
@@ -44,8 +45,8 @@ export default function CashflowForecast({ totalBalance, bills, transactions, pa
     [estimate, includeBurn, paydayISO]
   )
   const forecast = useMemo(
-    () => forecastToPayday({ totalBalance, bills, paydayISO, discretionary, bufferRatio: 0.1 }),
-    [totalBalance, bills, paydayISO, discretionary]
+    () => forecastToPayday({ totalBalance: balance, bills, paydayISO, discretionary, bufferRatio: 0.1 }),
+    [balance, bills, paydayISO, discretionary]
   )
 
   const meta = STATUS[forecast.status] || STATUS.aman
@@ -97,8 +98,15 @@ export default function CashflowForecast({ totalBalance, bills, transactions, pa
       )}
 
       <div className="mt-4 space-y-1.5 text-sm">
-        <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <span className="text-muted">Saldo sekarang</span>
+        <div className="flex flex-wrap items-start justify-between gap-x-3">
+          <div className="min-w-0">
+            <span className="text-muted">Saldo sekarang</span>
+            {lockedAccounts.length > 0 && (
+              <p className="text-xs text-muted mt-0.5">
+                Tanpa rekening dikunci: {lockedAccounts.map((a) => a.name).join(', ')}
+              </p>
+            )}
+          </div>
           <Money value={forecast.saldoSekarang} hidden={hidden} className="text-fg" />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-3">

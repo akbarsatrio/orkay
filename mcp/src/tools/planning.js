@@ -4,7 +4,7 @@ import { text, safeTool } from '../util.js'
 import { formatRupiah, formatSigned, formatDate, periodLabel, toISODate } from '../format.js'
 import { addDays, spanLabel, dayCount } from '../range.js'
 import {
-  computeBalances, computePayLaterInfo, computeTotalDebt, computeInvestmentValue, computeNetWorth,
+  computeBalances, computePayLaterInfo, computeTotalDebt, computeInvestmentValue, computeNetWorth, computeLocked,
 } from '../balances.js'
 import { getUpcomingRecurring, getPendingRecurring } from '../recurring.js'
 import { getUnpaidStatements, computeStatements } from '../paylater.js'
@@ -42,9 +42,10 @@ export function registerPlanningTools(server) {
   server.tool(
     'get_cashflow_forecast',
     'Proyeksi sampai gajian berikutnya, sama dengan "Proyeksi Sampai Gajian" di Dashboard web: tanggal gajian efektif ' +
-      '(dimajukan kalau weekend/libur sesuai pengaturan), saldo sekarang, tagihan yang jatuh tempo sebelum gajian, ' +
-      'perkiraan belanja harian dari 60 hari terakhir, proyeksi saldo pas gajian, status Aman/Mepet/Kurang, dan batas ' +
-      'belanja per hari. Pakai untuk "aman nggak sampai gajian", "gajian kapan", "sehari boleh jajan berapa".',
+      '(dimajukan kalau weekend/libur sesuai pengaturan), saldo sekarang (tanpa rekening yang dikunci, mis. tabungan), ' +
+      'tagihan yang jatuh tempo sebelum gajian, perkiraan belanja harian dari 60 hari terakhir, proyeksi saldo pas ' +
+      'gajian, status Aman/Mepet/Kurang, dan batas belanja per hari. Pakai untuk "aman nggak sampai gajian", ' +
+      '"gajian kapan", "sehari boleh jajan berapa".',
     {
       method: z.enum(['weekpart', 'mean', 'median', 'trim']).optional().describe(
         'Cara memperkirakan belanja harian (default weekpart = hari kerja & weekend dipisah, sama dengan default web)'
@@ -64,11 +65,13 @@ export function registerPlanningTools(server) {
       const next = getNextPayday(now, payDay, holidays.set, shift)
       const daysToPay = daysUntil(next.effective, now)
 
-      // "Saldo sekarang" sama dengan web: saldo cash + nilai investasi − utang pay later.
+      // "Saldo sekarang" sama dengan web (forecastBalance): saldo cash + nilai investasi − utang pay later,
+      // tanpa rekening yang dikunci.
       const bals = computeBalances(accounts, transactions)
       const debt = computeTotalDebt(computePayLaterInfo(accounts, transactions, installments))
       const investment = computeInvestmentValue(accounts, investmentSnapshots)
       const nw = computeNetWorth(bals, debt, investment)
+      const locked = computeLocked(accounts, bals, investmentSnapshots)
 
       // Tagihan sama dengan forecastBills di Dashboard.jsx.
       const bills = [
@@ -85,7 +88,9 @@ export function registerPlanningTools(server) {
       const includeBurn = a.includeSpending !== false
       const estimate = estimateDailyBurn(transactions, now, 60, method)
       const discretionary = includeBurn ? projectDiscretionary(estimate, today, next.effective) : 0
-      const f = forecastToPayday({ totalBalance: nw.net, bills, paydayISO: next.effective, discretionary, bufferRatio: 0.1 })
+      const f = forecastToPayday({
+        totalBalance: nw.net - locked.total, bills, paydayISO: next.effective, discretionary, bufferRatio: 0.1,
+      })
 
       let out = '🔮 *Proyeksi sampai gajian*\n' +
         `\nGajian berikutnya: ${formatDate(next.effective, { withDay: true })} (${dueIn(next.effective, today)})`
@@ -95,7 +100,12 @@ export function registerPlanningTools(server) {
 
       out += `\n\nSaldo sekarang: ${formatRupiah(f.saldoSekarang)}` +
         ` (cash ${formatRupiah(nw.cash)}${investment ? ` + investasi ${formatRupiah(investment)}` : ''}` +
-        `${debt ? ` − utang pay later ${formatRupiah(debt)}` : ''})`
+        `${debt ? ` − utang pay later ${formatRupiah(debt)}` : ''}` +
+        `${locked.items.length ? ` − rekening dikunci ${formatRupiah(locked.total)}` : ''})`
+      if (locked.items.length) {
+        out += `\nRekening dikunci (tidak dihitung): ` +
+          locked.items.map((x) => `${x.account.name} ${formatRupiah(x.value)}`).join(', ')
+      }
       out += `\nTagihan sampai gajian: ${formatSigned(-f.tagihanTotal)} (${f.bills.length})`
       for (const b of f.bills) out += `\n  • ${formatDate(b.dueDate)} — ${b.name}: ${formatRupiah(b.amount)}`
       if (includeBurn) {

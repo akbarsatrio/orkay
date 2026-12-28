@@ -82,8 +82,8 @@ Fokus dibuat lewat ukuran di posisi yang sudah ada, bukan dengan memindah atau m
 
 | Layar | Keputusan yang dibantu | Angka raksasa |
 |---|---|---|
-| Dashboard | Aman nggak sampai gajian? | Proyeksi saldo sampai gajian, berwarna sesuai status (`positive`/`warning`/`negative`). |
-| Rekening | Uangku ada di mana | Kekayaan bersih (kartu yang sudah ada di `Accounts.jsx`). |
+| Dashboard | Aman nggak sampai gajian? | Proyeksi saldo sampai gajian, berwarna sesuai status (`positive`/`warning`/`negative`). Saldo awalnya tanpa rekening yang dikunci; kalau ada, nama rekeningnya jadi keterangan kecil di bawah "Saldo sekarang". |
+| Rekening | Uangku ada di mana | Kekayaan bersih (kartu yang sudah ada di `Accounts.jsx`), tetap termasuk rekening yang dikunci. Kartu rekening dikunci diberi penanda ikon gembok + "Dikunci" di samping jenisnya; saklar "Kunci rekening" ada di form rekening (tidak untuk pay later). |
 | Investasi | Portofolio untung atau rugi | Total nilai portfolio (kartu yang sudah ada di `Investments.jsx`). |
 | Laporan | Uang ke mana bulan ini / tahun ini | Total pengeluaran periode terpilih. Toggle `Segmented` Bulanan/Tahunan di atas pemilih periode; mode Tahunan menambah bagian "Per Bulan" (grafik arus kas + tabel per bulan, nama bulan membuka laporan bulan itu) dan rata-rata pengeluaran per bulan sebagai caption angka raksasa. |
 | Transaksi | Catat cepat & cari transaksi | Tidak ada; fokusnya tombol tambah + daftar. |

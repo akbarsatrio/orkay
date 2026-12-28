@@ -28,7 +28,7 @@ import { buildHolidaySet } from '../../lib/holidays.js'
 
 export default function Dashboard({ onAddTransaction }) {
   const {
-    transactions, recurring, accounts, installments, categoryMap, accountMap, totalBalance, totalDebt, settings,
+    transactions, recurring, accounts, installments, categoryMap, accountMap, totalBalance, forecastBalance, totalDebt, settings,
   } = useData()
   const { hidden } = useBalanceVisibility()
 
@@ -125,7 +125,7 @@ export default function Dashboard({ onAddTransaction }) {
           </Card>
 
           <CashflowForecast
-            totalBalance={totalBalance}
+            totalBalance={forecastBalance}
             bills={forecastBills}
             transactions={transactions}
             paydayISO={nextPay.effective}

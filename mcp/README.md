@@ -74,7 +74,7 @@ subprocess stdio — konfigurasi env diambil dari Brain.
 ### Saldo & kekayaan
 | Tool | Fungsi |
 |---|---|
-| `get_balances` | Saldo cash + total, nilai investasi, pemakaian limit pay later; `asOf` = saldo cash di akhir tanggal tertentu |
+| `get_balances` | Saldo cash + total, nilai investasi, pemakaian limit pay later; rekening dikunci diberi tanda `(dikunci)`; `asOf` = saldo cash di akhir tanggal tertentu |
 | `get_networth` | Kekayaan bersih (cash + investasi − utang); `months` = tren akhir bulan seperti grafik web |
 | `get_account` | Detail satu rekening: cash; pay later (tagihan closing, statement berjalan, cicilan); investasi |
 
@@ -113,7 +113,7 @@ subprocess stdio — konfigurasi env diambil dari Brain.
 | `get_summary` | Ringkasan rentang: masuk/keluar/selisih, rasio tabungan, rata-rata, top kategori, per sumber, terbesar, perbandingan periode sebelumnya (dan sampai hari yang sama untuk periode berjalan); setahun + per bulan |
 | `get_breakdown` | Rincian per kategori / sumber / rekening / tempat / hari, opsional dibanding periode sebelumnya |
 | `get_trend` | Tren per hari / minggu / bulan + rata-rata, tertinggi, terendah; opsional per kategori |
-| `get_cashflow_forecast` | Proyeksi sampai gajian (sama dengan Dashboard): gajian efektif, tagihan, perkiraan belanja, status, batas belanja per hari |
+| `get_cashflow_forecast` | Proyeksi sampai gajian (sama dengan Dashboard): gajian efektif, saldo tanpa rekening dikunci, tagihan, perkiraan belanja, status, batas belanja per hari |
 | `get_budget_status` | Status anggaran per kategori (sama dengan halaman Anggaran) + sisa per hari |
 | `set_budget` | Set/ubah budget kategori |
 | `delete_budget` | Hapus budget kategori |
@@ -131,7 +131,7 @@ Parameter opsional berisi `""`/`null` dianggap tidak diisi (`src/index.js`).
 |---|---|
 | `list_categories` | Daftar kategori (filter expense/income) |
 | `list_income_sources` | Daftar sumber pemasukan |
-| `list_accounts` | Daftar rekening + jenis (cash / investasi / pay later) |
+| `list_accounts` | Daftar rekening + jenis (cash / investasi / pay later), rekening dikunci diberi tanda `(dikunci)` |
 | `add_category` | Buat kategori baru |
 
 ## Catatan desain

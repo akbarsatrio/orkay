@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS accounts (
   closingDay     INT NOT NULL DEFAULT 1,
   dueDay         INT NOT NULL DEFAULT 1,
   dueMonthOffset INT NOT NULL DEFAULT 1,
-  billingModel   VARCHAR(20) NOT NULL DEFAULT 'statement'
+  billingModel   VARCHAR(20) NOT NULL DEFAULT 'statement',
+  locked         TINYINT(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS income_sources (
