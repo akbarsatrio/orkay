@@ -52,6 +52,14 @@ export const config = {
 
   // Folder hasil build React yang akan diserve saat production
   clientDist: resolvePath(process.env.CLIENT_DIST, '../client/dist'),
+
+  // Token publik Mapbox (pk.…) untuk peta di menu Peta Transaksi. Dikirim ke app hanya setelah login PIN.
+  mapboxToken: process.env.MAPBOX_TOKEN || '',
+
+  // Asisten AI di web: chat diteruskan ke Brain (agent loop LLM + MCP). Aktif kalau URL & rahasia bersama diisi.
+  brainUrl: (process.env.BRAIN_URL || '').replace(/\/$/, ''),
+  brainSecret: process.env.BRAIN_INTERNAL_SECRET || '',
 }
+config.assistantEnabled = Boolean(config.brainUrl && config.brainSecret)
 
 export default config

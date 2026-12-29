@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS accounts (
   closingDay     INT NOT NULL DEFAULT 1,
   dueDay         INT NOT NULL DEFAULT 1,
   dueMonthOffset INT NOT NULL DEFAULT 1,
-  billingModel   VARCHAR(20) NOT NULL DEFAULT 'statement'
+  billingModel   VARCHAR(20) NOT NULL DEFAULT 'statement',
+  locked         TINYINT(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS income_sources (
@@ -43,6 +44,12 @@ CREATE TABLE IF NOT EXISTS transactions (
   installmentId  VARCHAR(40),
   statementPeriod VARCHAR(7),
   note           TEXT,
+  lat            DOUBLE,
+  lng            DOUBLE,
+  placeName      VARCHAR(255),
+  placeAddress   VARCHAR(500),
+  placeId        VARCHAR(80),
+  placeRadius    SMALLINT,
   INDEX idx_tx_date (date),
   INDEX idx_tx_account (accountId),
   -- FK referensi mundur (tabel target sudah didefinisikan di atas). Semua nullable -> SET NULL.
@@ -82,6 +89,7 @@ CREATE TABLE IF NOT EXISTS budgets (
 CREATE TABLE IF NOT EXISTS settings (
   id       INT PRIMARY KEY,
   payDay   INT NOT NULL DEFAULT 28,
+  payDayShift TINYINT(1) NOT NULL DEFAULT 1, -- 1 = majukan gajian kalau jatuh di weekend/libur
   theme    VARCHAR(20) NOT NULL DEFAULT 'light',
   currency VARCHAR(10) NOT NULL DEFAULT 'IDR'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -103,4 +111,23 @@ CREATE TABLE IF NOT EXISTS installments (
   CONSTRAINT fk_inst_account  FOREIGN KEY (accountId)  REFERENCES accounts(id)   ON DELETE RESTRICT,
   -- categoryId nullable -> SET NULL saat kategori dihapus.
   CONSTRAINT fk_inst_category FOREIGN KEY (categoryId) REFERENCES categories(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Snapshot periode untuk rekening investasi (mark-to-market).
+-- Tiap baris = 1 catatan periode: berapa yang disetor/ditarik + nilai portfolio saat itu.
+-- Return dihitung dari selisih nilai (bukan bunga). Lihat lib/investment.js.
+CREATE TABLE IF NOT EXISTS investment_snapshots (
+  id            VARCHAR(40) PRIMARY KEY,
+  accountId     VARCHAR(40) NOT NULL,
+  date          VARCHAR(10) NOT NULL,
+  contribution  BIGINT NOT NULL DEFAULT 0,   -- setoran uang masuk ke portfolio
+  withdrawal    BIGINT NOT NULL DEFAULT 0,   -- tarikan GROSS yang keluar dari portfolio (Makna A)
+  fee           BIGINT NOT NULL DEFAULT 0,   -- biaya admin saat tarik (dicatat terpisah)
+  tax           BIGINT NOT NULL DEFAULT 0,   -- pajak saat tarik (dicatat terpisah)
+  marketValue   BIGINT NOT NULL DEFAULT 0,   -- nilai portfolio real saat periode ini
+  cashAccountId VARCHAR(40),                 -- rekening cash sumber setoran / tujuan tarikan
+  linkedTxId    VARCHAR(40),                 -- id transaksi transfer yang terkait (buat sinkron)
+  note          TEXT,
+  INDEX idx_snap_account (accountId),
+  INDEX idx_snap_date (date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

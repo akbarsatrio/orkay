@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { portsForInstance } from './config.mjs'
 
 // Bangun set environment variable untuk tiap komponen dari config instance.
@@ -5,8 +6,15 @@ import { portsForInstance } from './config.mjs'
 //   1. runner (dev)   -> di-inject ke process saat spawn (tanpa nulis .env)
 //   2. deploy config  -> ditulis jadi file .env per komponen
 
+// Rahasia bersama server <-> Brain untuk chat web. Diturunkan dari authSecret supaya unik per instance,
+// selalu sama di kedua sisi, dan instance lama tidak perlu field config baru.
+function brainInternalSecret(cfg) {
+  return createHmac('sha256', cfg.authSecret).update('brain-internal').digest('hex')
+}
+
 export function serverEnv(cfg, { prod = false } = {}) {
   const ports = portsForInstance(cfg)
+  const full = cfg.mode === 'full'
   return {
     PORT: String(ports.server),
     NODE_ENV: prod ? 'production' : 'development',
@@ -18,6 +26,12 @@ export function serverEnv(cfg, { prod = false } = {}) {
     DB_PASSWORD: cfg.db.password,
     DB_NAME: cfg.db.name,
     CLIENT_DIST: '../client/dist',
+    // Selalu ditulis, termasuk kosong di mode web: kalau tidak ada, dotenv mengisinya dari server/.env dan
+    // asisten instance ini bisa tersambung ke Brain (dan data) milik instance lain.
+    BRAIN_URL: full ? `http://localhost:${ports.brain}` : '',
+    BRAIN_INTERNAL_SECRET: full ? brainInternalSecret(cfg) : '',
+    // Token publik, boleh dipakai bersama: tanpa mapboxToken di config, server memakai MAPBOX_TOKEN dari server/.env.
+    ...(cfg.mapboxToken ? { MAPBOX_TOKEN: cfg.mapboxToken } : {}),
   }
 }
 
@@ -38,10 +52,11 @@ export function mcpEnv(cfg) {
   }
 }
 
-export function brainEnv(cfg) {
+export function brainEnv(cfg, { prod = false } = {}) {
   const ports = portsForInstance(cfg)
   return {
     PORT: String(ports.brain),
+    NODE_ENV: prod ? 'production' : 'development',
     WA_WEBHOOK_SECRET: cfg.ai.waWebhookSecret || '',
     WA_ALLOWED_NUMBERS: cfg.ai.waAllowedNumbers || '',
     OPENWA_API_URL: cfg.ai.openwaApiUrl || 'http://localhost:2785',
@@ -53,6 +68,7 @@ export function brainEnv(cfg) {
     MCP_ENTRY: '../mcp/src/index.js',
     ORKAY_API_URL: `http://localhost:${ports.server}`,
     ORKAY_PIN: cfg.pin,
+    BRAIN_INTERNAL_SECRET: brainInternalSecret(cfg),
   }
 }
 

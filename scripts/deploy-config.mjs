@@ -2,7 +2,7 @@
 //
 // Menghasilkan (di deploy/<nama>/):
 //   - server.env, brain.env, mcp.env   -> file .env production tiap komponen
-//   - ecosystem.<nama>.cjs             -> config PM2 (server [+ brain kalau full])
+//   - ecosystem.config.cjs             -> config PM2 (server [+ brain kalau full])
 //   - nginx-<nama>.conf                -> reverse proxy nginx (butuh --domain)
 //
 // PM2 menjalankan server mode production (Express serve client/dist), jadi
@@ -42,15 +42,14 @@ function domainFor(cfg) {
   return `${cfg.name}.CHANGE-ME.com`
 }
 
-function ecosystemContent(cfg, ports) {
+function ecosystemContent(cfg) {
   const outDir = join(DEPLOY_OUT_DIR, cfg.name)
   const apps = [
     {
       name: `orkay-${cfg.name}`,
       cwd: SERVER_DIR,
       script: 'index.js',
-      env_file: join(outDir, 'server.env'),
-      port: ports.server,
+      envFile: join(outDir, 'server.env'),
     },
   ]
   if (cfg.mode === 'full') {
@@ -58,8 +57,7 @@ function ecosystemContent(cfg, ports) {
       name: `orkay-${cfg.name}-brain`,
       cwd: BRAIN_DIR,
       script: 'src/index.js',
-      env_file: join(outDir, 'brain.env'),
-      port: ports.brain,
+      envFile: join(outDir, 'brain.env'),
     })
   }
 
@@ -72,7 +70,7 @@ function ecosystemContent(cfg, ports) {
       instances: 1,
       exec_mode: 'fork',
       // Nilai sensitif diambil dari file env di bawah:
-      env_file: '${a.env_file}',
+      node_args: '--env-file=${a.envFile}',
       max_memory_restart: '256M',
       autorestart: true,
     }`
@@ -81,7 +79,10 @@ function ecosystemContent(cfg, ports) {
 
   return `// PM2 config untuk instance Orkay "${cfg.name}" (slot ${cfg.slot}, mode ${cfg.mode}).
 // Generate ulang: node scripts/deploy-config.mjs ${cfg.name}
-// Pakai: pm2 start ${join(outDir, `ecosystem.${cfg.name}.cjs`)}
+// Pakai: pm2 start ${join(outDir, 'ecosystem.config.cjs')}
+// Nama file harus berakhiran .config.cjs: nama lain tidak dikenali PM2 sebagai ecosystem (dijalankan sebagai script).
+// Env per instance lewat \`node --env-file\` (Node >= 20.6). PM2 tidak punya opsi \`env_file\` (diabaikan diam-diam, app
+// jadi membaca server/.env & brain/.env dev). Nilai dari --env-file dimuat duluan; dotenv di app tidak menimpanya.
 module.exports = {
   apps: [
 ${appObjs},
@@ -110,6 +111,8 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # Asisten AI (/api/assistant/chat) bisa jalan sampai 90 detik; default Nginx 60 detik.
+        proxy_read_timeout 120s;
     }
 ${
   cfg.mode === 'full'
@@ -149,14 +152,14 @@ function writeFor(cfg) {
   if (cfg.mode === 'full') {
     const brainEnvPath = join(outDir, 'brain.env')
     const mcpEnvPath = join(outDir, 'mcp.env')
-    writeFileSync(brainEnvPath, toEnvFile(brainEnv(cfg)))
+    writeFileSync(brainEnvPath, toEnvFile(brainEnv(cfg, { prod: true })))
     writeFileSync(mcpEnvPath, toEnvFile(mcpEnv(cfg)))
     tightenPerms(brainEnvPath, 0o600)
     tightenPerms(mcpEnvPath, 0o600)
   }
 
   // PM2 + nginx
-  writeFileSync(join(outDir, `ecosystem.${cfg.name}.cjs`), ecosystemContent(cfg, ports))
+  writeFileSync(join(outDir, 'ecosystem.config.cjs'), ecosystemContent(cfg))
   writeFileSync(join(outDir, `nginx-${cfg.name}.conf`), nginxContent(cfg, ports))
 
   // Folder instance berisi rahasia -> hanya owner.
@@ -164,7 +167,7 @@ function writeFor(cfg) {
 
   log(`[deploy] instance "${cfg.name}" -> ${outDir}`)
   log(`         server.env${cfg.mode === 'full' ? ', brain.env, mcp.env' : ''}`)
-  log(`         ecosystem.${cfg.name}.cjs, nginx-${cfg.name}.conf  (domain: ${domainFor(cfg)})`)
+  log(`         ecosystem.config.cjs, nginx-${cfg.name}.conf  (domain: ${domainFor(cfg)})`)
 }
 
 const list = targets()
@@ -174,6 +177,6 @@ for (const cfg of list) writeFor(cfg)
 log('')
 log('Selesai. Langkah deploy tipikal (per instance):')
 log('  1. npm run build                       # build React (sekali, dipakai semua instance)')
-log('  2. pm2 start deploy/<nama>/ecosystem.<nama>.cjs')
+log('  2. pm2 start deploy/<nama>/ecosystem.config.cjs')
 log('  3. pm2 save && pm2 startup')
 log('  4. salin deploy/<nama>/nginx-<nama>.conf ke /etc/nginx/sites-available/ lalu aktifkan')

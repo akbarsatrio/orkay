@@ -17,7 +17,7 @@ router.get('/', wrap(async (req, res) => {
 router.post('/', wrap(async (req, res) => {
   const { name, categoryId, accountId, amount, dueDay, active } = req.body
   const item = {
-    id: uid('rec'), name, categoryId: categoryId ?? null, accountId: accountId ?? null,
+    id: uid('rec'), name, categoryId: categoryId || null, accountId: accountId || null,
     amount: Number(amount) || 0, dueDay: Number(dueDay) || 1,
     active: active === undefined ? true : !!active, generatedPeriods: [],
   }
@@ -31,6 +31,8 @@ router.put('/:id', wrap(async (req, res) => {
   const merged = { ...existing, ...req.body, id: existing.id }
   merged.amount = Number(merged.amount) || 0
   merged.dueDay = Number(merged.dueDay) || 1
+  merged.categoryId = merged.categoryId || null
+  merged.accountId = merged.accountId || null
   await query(UPDATE_SQL, serializeRecurring(merged))
   res.json(merged)
 }))

@@ -22,7 +22,7 @@ function normalizeInst(i) {
   return {
     id: i.id,
     accountId: i.accountId,
-    categoryId: i.categoryId ?? null,
+    categoryId: i.categoryId || null,
     name: i.name,
     purchaseDate: i.purchaseDate,
     principalTotal,

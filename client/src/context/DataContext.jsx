@@ -3,6 +3,7 @@ import { api } from '../lib/api.js'
 import { periodKey } from '../lib/recurring.js'
 import { toISODate } from '../lib/format.js'
 import { payLaterInfoFor } from '../lib/paylater.js'
+import { summarizeInvestment } from '../lib/investment.js'
 
 const DataContext = createContext(null)
 
@@ -16,31 +17,42 @@ export function DataProvider({ children }) {
   const [budgets, setBudgets] = useState([])
   const [transactions, setTransactions] = useState([])
   const [installments, setInstallments] = useState([])
-  const [settings, setSettings] = useState({ payDay: 28, theme: 'light', currency: 'IDR' })
+  const [investmentSnapshots, setInvestmentSnapshots] = useState([])
+  const [settings, setSettings] = useState({ payDay: 28, payDayShift: true, theme: 'light', currency: 'IDR' })
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
-  // ---- Bootstrap: muat semua data dari server sekali ----
+  // ---- Muat semua data dari server ----
+  const fetchAll = useCallback(async () => {
+    const data = await api.get('/bootstrap')
+    setCategories(data.categories || [])
+    setAccounts(data.accounts || [])
+    setIncomeSources(data.incomeSources || [])
+    setRecurring(data.recurring || [])
+    setBudgets(data.budgets || [])
+    setTransactions((data.transactions || []).slice().sort(sortByDateDesc))
+    setInstallments(data.installments || [])
+    setInvestmentSnapshots(data.investmentSnapshots || [])
+    setSettings(data.settings || { payDay: 28, payDayShift: true, theme: 'light', currency: 'IDR' })
+  }, [])
+
+  // Bootstrap: dengan layar "Memuat data…" (App mengganti seluruh tampilan selama loading).
   const bootstrap = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const data = await api.get('/bootstrap')
-      setCategories(data.categories || [])
-      setAccounts(data.accounts || [])
-      setIncomeSources(data.incomeSources || [])
-      setRecurring(data.recurring || [])
-      setBudgets(data.budgets || [])
-      setTransactions((data.transactions || []).slice().sort(sortByDateDesc))
-      setInstallments(data.installments || [])
-      setSettings(data.settings || { payDay: 28, theme: 'light', currency: 'IDR' })
+      await fetchAll()
     } catch (e) {
       setError(e.message || 'Gagal memuat data dari server')
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [fetchAll])
+
+  // Muat ulang diam-diam (mis. setelah asisten AI mengubah data lewat server): tampilan yang sedang terbuka,
+  // termasuk panel chat, tidak di-unmount. Error dilempar ke pemanggil.
+  const refresh = fetchAll
 
   useEffect(() => {
     bootstrap()
@@ -187,6 +199,56 @@ export function DataProvider({ children }) {
     setInstallments((prev) => prev.map((i) => (i.id === inst.id ? { ...i, paidCount } : i)))
   }, [])
 
+  // ---- Investasi (snapshot periode) ----
+  // Response server: { snapshot, transaction, removedTxId? }
+  const addInvestmentSnapshot = useCallback(async (snap) => {
+    const { snapshot, transaction } = await api.post('/investments', snap)
+    setInvestmentSnapshots((prev) => [...prev, snapshot].sort((a, b) => a.date.localeCompare(b.date)))
+    if (transaction) setTransactions((prev) => [transaction, ...prev].sort(sortByDateDesc))
+    return snapshot
+  }, [])
+  const updateInvestmentSnapshot = useCallback(async (id, patch) => {
+    const { snapshot, transaction, removedTxId } = await api.put(`/investments/${id}`, patch)
+    setInvestmentSnapshots((prev) =>
+      prev.map((s) => (s.id === id ? snapshot : s)).sort((a, b) => a.date.localeCompare(b.date))
+    )
+    setTransactions((prev) => {
+      let next = prev
+      if (removedTxId) next = next.filter((t) => t.id !== removedTxId)
+      if (transaction) {
+        const exists = next.some((t) => t.id === transaction.id)
+        next = exists ? next.map((t) => (t.id === transaction.id ? transaction : t)) : [transaction, ...next]
+      }
+      return next.slice().sort(sortByDateDesc)
+    })
+    return snapshot
+  }, [])
+  const deleteInvestmentSnapshot = useCallback(async (id) => {
+    const res = await api.del(`/investments/${id}`)
+    setInvestmentSnapshots((prev) => prev.filter((s) => s.id !== id))
+    if (res && res.removedTxId) setTransactions((prev) => prev.filter((t) => t.id !== res.removedTxId))
+  }, [])
+
+  // Ringkasan per akun investasi { [accountId]: summary }
+  const investmentSummary = useMemo(() => {
+    const byAccount = {}
+    for (const s of investmentSnapshots) {
+      ;(byAccount[s.accountId] ||= []).push(s)
+    }
+    const map = {}
+    for (const a of accounts) {
+      if (a.kind !== 'investment') continue
+      map[a.id] = summarizeInvestment(byAccount[a.id] || [])
+    }
+    return map
+  }, [accounts, investmentSnapshots])
+
+  // Total nilai pasar seluruh portfolio investasi (masuk ke kekayaan bersih)
+  const totalInvestmentValue = useMemo(
+    () => Object.values(investmentSummary).reduce((s, v) => s + (v.marketValue || 0), 0),
+    [investmentSummary]
+  )
+
   // Bayar tagihan statement paylater (charge langsung) -> transfer cash ke paylater
   const payStatement = useCallback(async (paylaterAccountId, fromAccountId, amount, date, statementPeriod) => {
     const { transaction } = await api.post('/paylater/pay-statement', {
@@ -206,7 +268,7 @@ export function DataProvider({ children }) {
   const accountBalances = useMemo(() => {
     const map = {}
     for (const a of accounts) {
-      if (a.kind === 'paylater') continue
+      if (a.kind === 'paylater' || a.kind === 'investment') continue
       map[a.id] = a.openingBalance || 0
     }
     for (const t of transactions) {
@@ -237,10 +299,23 @@ export function DataProvider({ children }) {
     [payLaterInfo]
   )
 
-  // Total kekayaan bersih = saldo cash − total utang paylater
+  // Total kekayaan bersih = saldo cash + nilai portfolio investasi − total utang paylater
   const totalBalance = useMemo(
-    () => Object.values(accountBalances).reduce((s, v) => s + v, 0) - totalDebt,
-    [accountBalances, totalDebt]
+    () => Object.values(accountBalances).reduce((s, v) => s + v, 0) + totalInvestmentValue - totalDebt,
+    [accountBalances, totalInvestmentValue, totalDebt]
+  )
+
+  // Rekening dikunci (mis. tabungan, dana darurat): saldo/nilai portfolionya tidak dihitung di proyeksi gajian.
+  // Server menjamin pay later tidak pernah dikunci, jadi utangnya tetap ikut dihitung.
+  const lockedAccounts = useMemo(() => accounts.filter((a) => a.locked), [accounts])
+
+  // Saldo awal proyeksi gajian = kekayaan bersih tanpa rekening yang dikunci.
+  const forecastBalance = useMemo(
+    () => lockedAccounts.reduce(
+      (s, a) => s - (a.kind === 'investment' ? investmentSummary[a.id]?.marketValue || 0 : accountBalances[a.id] || 0),
+      totalBalance
+    ),
+    [lockedAccounts, investmentSummary, accountBalances, totalBalance]
   )
 
   // ---- Admin ----
@@ -253,11 +328,13 @@ export function DataProvider({ children }) {
   // Semua fungsi CRUD sudah dibungkus useCallback (referensi stabil), sehingga konsumen useData()
   // tidak re-render kecuali data yang relevan berubah.
   const value = useMemo(() => ({
-    loading, error, bootstrap,
+    loading, error, bootstrap, refresh,
     categories, accounts, incomeSources, recurring, budgets, transactions, installments, settings,
+    investmentSnapshots,
     categoryMap, accountMap, incomeSourceMap,
-    accountBalances, totalBalance,
+    accountBalances, totalBalance, lockedAccounts, forecastBalance,
     paylaterIds, payLaterInfo, totalDebt,
+    investmentSummary, totalInvestmentValue,
     addTransaction, updateTransaction, deleteTransaction,
     addCategory, updateCategory, deleteCategory,
     addAccount, updateAccount, deleteAccount,
@@ -265,15 +342,18 @@ export function DataProvider({ children }) {
     addRecurring, updateRecurring, deleteRecurring, confirmRecurring,
     upsertBudget, deleteBudget,
     addInstallment, updateInstallment, deleteInstallment, payInstallment, payStatement,
+    addInvestmentSnapshot, updateInvestmentSnapshot, deleteInvestmentSnapshot,
     updateSettings,
     destroyData,
     periodKey, toISODate,
   }), [
-    loading, error, bootstrap,
+    loading, error, bootstrap, refresh,
     categories, accounts, incomeSources, recurring, budgets, transactions, installments, settings,
+    investmentSnapshots,
     categoryMap, accountMap, incomeSourceMap,
-    accountBalances, totalBalance,
+    accountBalances, totalBalance, lockedAccounts, forecastBalance,
     paylaterIds, payLaterInfo, totalDebt,
+    investmentSummary, totalInvestmentValue,
     addTransaction, updateTransaction, deleteTransaction,
     addCategory, updateCategory, deleteCategory,
     addAccount, updateAccount, deleteAccount,
@@ -281,6 +361,7 @@ export function DataProvider({ children }) {
     addRecurring, updateRecurring, deleteRecurring, confirmRecurring,
     upsertBudget, deleteBudget,
     addInstallment, updateInstallment, deleteInstallment, payInstallment, payStatement,
+    addInvestmentSnapshot, updateInvestmentSnapshot, deleteInvestmentSnapshot,
     updateSettings,
     destroyData,
   ])

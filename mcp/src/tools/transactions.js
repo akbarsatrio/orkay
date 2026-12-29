@@ -4,24 +4,28 @@ import { resolveAccount, resolveCategory, resolveIncomeSource } from '../resolve
 import { text, safeTool, parseAmount, resolveDate } from '../util.js'
 import { formatRupiah, formatDate } from '../format.js'
 import { computeBalances } from '../balances.js'
+import { periodParam, hasRange, resolveRange } from '../range.js'
+import { inRange, matchesQuery } from '../analytics.js'
+
+const TYPE_LABEL = { income: 'Masuk', expense: 'Keluar', transfer: 'Transfer', installment: 'Beli cicilan' }
 
 // Ringkas 1 transaksi jadi teks (buat daftar & konfirmasi edit/hapus).
 function describeTx(tx, boot) {
   const accName = (id) => boot.accounts.find((a) => a.id === id)?.name || '-'
   const catName = (id) => boot.categories.find((c) => c.id === id)?.name || null
-  const label =
-    tx.type === 'income' ? 'Masuk' :
-    tx.type === 'expense' ? 'Keluar' :
-    tx.type === 'transfer' ? 'Transfer' :
-    tx.type === 'installment' ? 'Beli cicilan' : tx.type
-  let s = `${formatDate(tx.date)} — ${label} ${formatRupiah(tx.amount)}`
+  const srcName = (id) => (boot.incomeSources || []).find((s) => s.id === id)?.name || null
+  let s = `${formatDate(tx.date)} — ${TYPE_LABEL[tx.type] || tx.type} ${formatRupiah(tx.amount)}`
   if (tx.type === 'transfer') {
     s += ` (${accName(tx.fromAccountId)} → ${accName(tx.toAccountId)})`
+    if (tx.fee > 0) s += ` + biaya admin ${formatRupiah(tx.fee)}`
   } else {
     s += ` @ ${accName(tx.accountId)}`
     const c = catName(tx.categoryId)
     if (c) s += ` [${c}]`
+    const src = tx.type === 'income' ? srcName(tx.incomeSourceId) : null
+    if (src) s += ` · sumber ${src}`
   }
+  if (tx.placeName) s += ` · di ${tx.placeName}`
   if (tx.note) s += ` — "${tx.note}"`
   s += `\n  id: ${tx.id}`
   return s
@@ -77,15 +81,17 @@ export function registerTransactionTools(server) {
     {
       account: z.string().describe('Nama rekening tujuan'),
       amount: z.union([z.number(), z.string()]).describe('Jumlah, mis. 5000000, "5jt"'),
-      incomeSource: z.string().optional().describe('Nama sumber pemasukan'),
+      category: z.string().optional().describe('Nama kategori pemasukan, mis. "gaji" (lihat list_categories type income)'),
+      incomeSource: z.string().optional().describe('Nama sumber pemasukan (lihat list_income_sources)'),
       date: z.string().optional().describe('Tanggal YYYY-MM-DD (default hari ini)'),
       note: z.string().optional().describe('Catatan bebas'),
     },
     safeTool(async (a) => {
-      const { accounts, incomeSources } = await client.bootstrap()
+      const { accounts, categories, incomeSources } = await client.bootstrap()
       const acc = resolveAccount(a.account, accounts, { cashOnly: true })
       const amount = parseAmount(a.amount)
       if (!(amount > 0)) throw new Error('Jumlah harus lebih dari 0.')
+      const cat = a.category ? resolveCategory(a.category, categories, 'income') : null
       const src = a.incomeSource ? resolveIncomeSource(a.incomeSource, incomeSources) : null
       const date = resolveDate(a.date)
 
@@ -94,6 +100,7 @@ export function registerTransactionTools(server) {
         date,
         amount,
         accountId: acc.id,
+        categoryId: cat?.id ?? null,
         incomeSourceId: src?.id ?? null,
         note: a.note ?? null,
       })
@@ -102,7 +109,8 @@ export function registerTransactionTools(server) {
       const fresh = await client.bootstrap(true)
       const bal = computeBalances(fresh.accounts, fresh.transactions)[acc.id]
       let line = `✅ Pemasukan ${formatRupiah(amount)} dicatat ke ${acc.name}`
-      if (src) line += ` (${src.name})`
+      const tags = [cat?.name, src?.name].filter(Boolean)
+      if (tags.length) line += ` (${tags.join(', ')})`
       line += ` — ${formatDate(date)}.\nSaldo ${acc.name} sekarang: ${formatRupiah(bal)}.`
       return text(line)
     })
@@ -152,33 +160,89 @@ export function registerTransactionTools(server) {
   )
 
   server.tool(
-    'list_recent_transactions',
-    'Lihat transaksi terbaru (default 10, terurut terbaru dulu). Berguna untuk menemukan ' +
-      'id transaksi sebelum mengedit/menghapus, atau mencari transaksi tertentu. ' +
-      'Bisa difilter per rekening dan/atau kata kunci di catatan.',
+    'list_transactions',
+    'Cari & daftar transaksi dengan filter: rentang tanggal, tipe, kategori, rekening, sumber pemasukan, kata kunci ' +
+      '(catatan atau nama/alamat tempat), dan nominal. Selalu memberi jumlah & total nominal SEMUA transaksi yang cocok ' +
+      '(bukan cuma baris yang ditampilkan): pakai angka itu untuk "total X berapa" atau "berapa kali". ' +
+      'Tanpa period = semua waktu. Dipakai juga untuk mencari id sebelum update_transaction/delete_transaction.',
     {
-      limit: z.number().optional().describe('Jumlah transaksi (default 10, maks 30)'),
-      account: z.string().optional().describe('Filter nama rekening'),
-      query: z.string().optional().describe('Kata kunci pencarian di catatan (note)'),
+      ...periodParam,
+      type: z.enum(['expense', 'income', 'transfer', 'installment']).optional()
+        .describe('expense = pengeluaran, income = pemasukan, transfer, installment = pembelian cicilan'),
+      category: z.string().optional().describe('Nama kategori'),
+      account: z.string().optional().describe('Nama rekening (cocok sebagai rekening transaksi, asal, atau tujuan transfer)'),
+      incomeSource: z.string().optional().describe('Nama sumber pemasukan'),
+      query: z.string().optional().describe('Kata kunci di catatan atau nama/alamat tempat, mis. "kopi", "indomaret"'),
+      minAmount: z.union([z.number(), z.string()]).optional().describe('Nominal minimum, mis. 100000, "100rb"'),
+      maxAmount: z.union([z.number(), z.string()]).optional().describe('Nominal maksimum'),
+      sort: z.enum(['newest', 'oldest', 'largest', 'smallest']).optional().describe('Urutan baris (default newest)'),
+      limit: z.number().optional().describe('Jumlah baris yang ditampilkan (default 10, maks 50). Total tetap dari semua hasil.'),
     },
     safeTool(async (a) => {
       const boot = await client.bootstrap()
-      let txs = [...boot.transactions] // sudah terurut date DESC dari API
-      if (a.account) {
-        const acc = resolveAccount(a.account, boot.accounts)
-        txs = txs.filter(
-          (t) => t.accountId === acc.id || t.fromAccountId === acc.id || t.toAccountId === acc.id
-        )
+      const range = hasRange(a) ? resolveRange(a) : null
+      const filters = []
+      const cat = a.category
+        ? resolveCategory(a.category, boot.categories, a.type === 'income' || a.type === 'expense' ? a.type : undefined)
+        : null
+      const acc = a.account ? resolveAccount(a.account, boot.accounts) : null
+      const src = a.incomeSource ? resolveIncomeSource(a.incomeSource, boot.incomeSources || []) : null
+      const q = a.query ? a.query.toLowerCase().trim() : ''
+      // 0 = tidak diisi (model kadang mengisi angka opsional yang tidak dipakai dengan 0).
+      const min = parseAmount(a.minAmount ?? 0) || null
+      const max = parseAmount(a.maxAmount ?? 0) || null
+      if (a.type) filters.push(`tipe ${TYPE_LABEL[a.type].toLowerCase()}`)
+      if (cat) filters.push(`kategori ${cat.name}`)
+      if (acc) filters.push(`rekening ${acc.name}`)
+      if (src) filters.push(`sumber ${src.name}`)
+      if (q) filters.push(`kata kunci "${a.query.trim()}"`)
+      if (min !== null) filters.push(`nominal ≥ ${formatRupiah(min)}`)
+      if (max !== null) filters.push(`nominal ≤ ${formatRupiah(max)}`)
+
+      const matches = boot.transactions.filter((t) =>
+        (!range || inRange(t, range)) &&
+        (!a.type || t.type === a.type) &&
+        (!cat || t.categoryId === cat.id) &&
+        (!acc || t.accountId === acc.id || t.fromAccountId === acc.id || t.toAccountId === acc.id) &&
+        (!src || t.incomeSourceId === src.id) &&
+        matchesQuery(t, q) &&
+        (min === null || t.amount >= min) &&
+        (max === null || t.amount <= max)
+      )
+
+      let out = `🧾 *Transaksi* · ${range ? range.label : 'semua waktu'}`
+      if (filters.length) out += `\nFilter: ${filters.join(', ')}`
+      if (!matches.length) return text(`${out}\n\nTidak ada transaksi yang cocok.`)
+
+      // Total per tipe dari SEMUA hasil.
+      const totals = {}
+      let fee = 0
+      for (const t of matches) {
+        const g = (totals[t.type] ||= { amount: 0, count: 0 })
+        g.amount += t.amount
+        g.count++
+        if (t.type === 'transfer') fee += t.fee || 0
       }
-      if (a.query) {
-        const q = a.query.toLowerCase()
-        txs = txs.filter((t) => (t.note || '').toLowerCase().includes(q))
-      }
-      const limit = Math.min(30, Math.max(1, Number(a.limit) || 10))
-      const rows = txs.slice(0, limit)
-      if (!rows.length) return text('Tidak ada transaksi yang cocok.')
-      const out = rows.map((t) => `• ${describeTx(t, boot)}`).join('\n')
-      return text(`🧾 *Transaksi Terbaru* (${rows.length})\n\n${out}`)
+      const parts = ['expense', 'income', 'transfer', 'installment']
+        .filter((k) => totals[k])
+        .map((k) => {
+          const name = { expense: 'pengeluaran', income: 'pemasukan', transfer: 'transfer', installment: 'beli cicilan' }[k]
+          return `${name} ${formatRupiah(totals[k].amount)} (${totals[k].count}x)`
+        })
+      out += `\nCocok: ${matches.length} transaksi · ${parts.join(' · ')}`
+      if (fee > 0) out += `\nBiaya admin transfer di hasil ini: ${formatRupiah(fee)}`
+
+      // API mengirim transaksi terurut tanggal terbaru dulu; sort stabil menjaga urutan itu untuk tanggal yang sama.
+      const rows = [...matches]
+      if (a.sort === 'oldest') rows.reverse()
+      else if (a.sort === 'largest') rows.sort((x, y) => y.amount - x.amount)
+      else if (a.sort === 'smallest') rows.sort((x, y) => x.amount - y.amount)
+      const limit = Math.min(50, Math.max(1, Math.round(Number(a.limit)) || 10))
+      const shown = rows.slice(0, limit)
+      const order = { oldest: 'terlama dulu', largest: 'terbesar dulu', smallest: 'terkecil dulu' }[a.sort] || 'terbaru dulu'
+      out += `\n\nDitampilkan ${shown.length} dari ${matches.length} (${order}):\n`
+      out += shown.map((t) => `• ${describeTx(t, boot)}`).join('\n')
+      return text(out)
     })
   )
 
@@ -186,9 +250,9 @@ export function registerTransactionTools(server) {
     'update_transaction',
     'Ubah/koreksi transaksi yang sudah ada berdasarkan id. Pakai ini untuk membetulkan ' +
       'nominal/kategori/catatan/tanggal yang salah — JANGAN membuat transaksi baru untuk koreksi. ' +
-      'Cari id dulu via list_recent_transactions. Hanya field yang diisi yang diubah.',
+      'Cari id dulu via list_transactions. Hanya field yang diisi yang diubah.',
     {
-      id: z.string().describe('id transaksi (mis. dari list_recent_transactions)'),
+      id: z.string().describe('id transaksi (mis. dari list_transactions)'),
       amount: z.union([z.number(), z.string()]).optional().describe('Nominal baru, mis. 30000, "30rb"'),
       category: z.string().optional().describe('Kategori baru (untuk income/expense)'),
       account: z.string().optional().describe('Rekening baru (untuk income/expense)'),
@@ -198,7 +262,7 @@ export function registerTransactionTools(server) {
     safeTool(async (a) => {
       const boot = await client.bootstrap()
       const existing = boot.transactions.find((t) => t.id === a.id)
-      if (!existing) throw new Error(`Transaksi dengan id "${a.id}" tidak ditemukan. Cek dulu via list_recent_transactions.`)
+      if (!existing) throw new Error(`Transaksi dengan id "${a.id}" tidak ditemukan. Cek dulu via list_transactions.`)
 
       const patch = {}
       if (a.amount !== undefined) {
@@ -232,7 +296,7 @@ export function registerTransactionTools(server) {
 
   server.tool(
     'delete_transaction',
-    'Hapus transaksi berdasarkan id (mis. salah catat/dobel). Cari id via list_recent_transactions dulu.',
+    'Hapus transaksi berdasarkan id (mis. salah catat/dobel). Cari id via list_transactions dulu.',
     {
       id: z.string().describe('id transaksi yang akan dihapus'),
     },

@@ -11,5 +11,5 @@ dist-ssr
 **/.env
 !**/.env.example
 
-# Generated deploy config per-instance (berisi rahasia)
+# Generated deploy config per-instance (berisi rahasia). Config instance diabaikan lewat instances/.gitignore.
 /deploy/

@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, CreditCard } from 'lucide-react'
-import { Modal, Button, Input, Select, Textarea, Segmented, Toggle } from '../ui/index.jsx'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowRight, CreditCard, CheckCircle2, MapPin } from 'lucide-react'
+import { Modal, Button, Input, Select, Textarea, Segmented, Toggle, FormDeleteButton } from '../ui/index.jsx'
+import LocationField from './LocationField.jsx'
 import { useData } from '../../context/DataContext.jsx'
 import { formatNumber, parseNumber, toISODate, formatRupiah } from '../../lib/format.js'
+import { load, save } from '../../lib/storage.js'
+import { groupPlaces, hasLocation, locationOf, NO_LOCATION } from '../../lib/places.js'
 
 const empty = (type = 'expense') => ({
   type,
@@ -16,6 +19,13 @@ const empty = (type = 'expense') => ({
   fee: 0,
   feeCategoryId: '',
   note: '',
+  // lokasi (opsional)
+  lat: null,
+  lng: null,
+  placeName: '',
+  placeAddress: '',
+  placeId: null,
+  placeRadius: null,
   // cicilan
   installment: false,
   tenorMode: 'preset', // 'preset' | 'custom'
@@ -30,8 +40,9 @@ const empty = (type = 'expense') => ({
 
 const TENORS = [1, 3, 6, 9, 12, 24]
 
-export default function TransactionForm({ open, onClose, editing }) {
-  const { categories, accounts, incomeSources, addTransaction, updateTransaction, addInstallment } = useData()
+// defaults: nilai awal untuk transaksi baru (mis. lokasi dari titik yang dipilih di Peta Transaksi).
+export default function TransactionForm({ open, onClose, editing, onDelete, defaults }) {
+  const { categories, accounts, incomeSources, transactions, addTransaction, updateTransaction, addInstallment } = useData()
   const [form, setForm] = useState(empty())
   const [amountStr, setAmountStr] = useState('')
   const [feeStr, setFeeStr] = useState('')
@@ -39,27 +50,59 @@ export default function TransactionForm({ open, onClose, editing }) {
   const [monthlyStr, setMonthlyStr] = useState('')
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState(null)
+  // "Tetap di sini": setelah simpan, form tetap terbuka untuk input berikutnya.
+  // Preferensi dibaca ulang tiap form dibuka (ada >1 instance form: topbar & halaman Transaksi).
+  const [stayOpen, setStayOpen] = useState(false)
+  const [showLocation, setShowLocation] = useState(false)
+  const [savedCount, setSavedCount] = useState(0)
+  const [lastSaved, setLastSaved] = useState('')
+  const amountRef = useRef(null)
+
+  const changeStayOpen = (v) => {
+    setStayOpen(v)
+    save('txStayOpen', v)
+  }
 
   useEffect(() => {
     if (!open) return
     setErr(null)
+    setSavedCount(0)
+    setLastSaved('')
+    setStayOpen(load('txStayOpen', false))
+    // Lokasi tersembunyi di balik saklar; langsung terbuka kalau transaksi sudah punya lokasi (ubah, atau dari Peta).
+    setShowLocation(editing ? hasLocation(editing) : defaults?.lat != null)
     if (editing) {
       setForm({ ...empty(editing.type), ...editing })
       setAmountStr(formatNumber(editing.amount))
       setFeeStr(editing.fee ? formatNumber(editing.fee) : '')
     } else {
-      setForm(empty())
+      setForm({ ...empty(defaults?.type), ...defaults })
       setAmountStr('')
       setFeeStr('')
     }
     setInterestStr('')
     setMonthlyStr('')
-  }, [open, editing])
+  }, [open, editing, defaults])
+
+  // Tempat yang pernah dipakai (untuk saran lokasi) dan titik acuan pencarian (lokasi transaksi terakhir).
+  const savedPlaces = useMemo(() => (open ? groupPlaces(transactions) : []), [open, transactions])
+  const searchBias = useMemo(() => {
+    const last = transactions.find(hasLocation)
+    return last ? { lat: last.lat, lng: last.lng } : null
+  }, [transactions])
 
   const isIncome = form.type === 'income'
   const isTransfer = form.type === 'transfer'
   const availableCats = categories.filter((c) => c.type === form.type)
   const expenseCats = categories.filter((c) => c.type === 'expense')
+
+  // Rekening yang boleh dipilih per konteks:
+  //  - Expense: cash + paylater (charge kartu), TANPA investasi.
+  //  - Income & Transfer (dari/ke): cash saja. Paylater tak punya saldo/tagihan untuk itu,
+  //    investasi hanya lewat menu Investasi.
+  const cashOnly = useMemo(() => accounts.filter((a) => a.kind !== 'paylater' && a.kind !== 'investment'), [accounts])
+  const expenseAccounts = useMemo(() => accounts.filter((a) => a.kind !== 'investment'), [accounts])
+  const accountOptions = isIncome ? cashOnly : expenseAccounts // untuk field "Rekening" (expense/income)
 
   const selectedAccount = accounts.find((a) => a.id === form.accountId)
   const isPaylaterAccount = selectedAccount?.kind === 'paylater'
@@ -112,11 +155,20 @@ export default function TransactionForm({ open, onClose, editing }) {
     return Math.round(principal / effectiveTenor) + interestRp
   }, [form.amount, effectiveTenor, form.monthlyMode, form.monthlyAmount, interestRp])
 
-  const canSave = isTransfer
+  // Validasi kind rekening sesuai aturan (juga menutup kasus edit data lama yang invalid).
+  const kindOf = (id) => accounts.find((a) => a.id === id)?.kind
+  const isCash = (id) => { const k = kindOf(id); return k && k !== 'paylater' && k !== 'investment' }
+  const accountKindValid = isTransfer
+    ? isCash(form.fromAccountId) && isCash(form.toAccountId)
+    : isIncome
+      ? isCash(form.accountId)
+      : kindOf(form.accountId) !== 'investment' // expense: cash/paylater, bukan investasi
+
+  const canSave = (isTransfer
     ? form.amount > 0 && form.fromAccountId && form.toAccountId && form.fromAccountId !== form.toAccountId && form.date
     : useInstallment
       ? form.amount > 0 && form.categoryId && form.accountId && form.date && effectiveTenor >= 1 && computedMonthly > 0
-      : form.amount > 0 && form.categoryId && form.accountId && form.date
+      : form.amount > 0 && form.categoryId && form.accountId && form.date) && accountKindValid
 
   const handleSave = async () => {
     if (!canSave || saving) return
@@ -153,12 +205,36 @@ export default function TransactionForm({ open, onClose, editing }) {
           categoryId: form.categoryId,
           accountId: form.accountId,
           note: form.note.trim(),
+          ...(locationOf(form) || NO_LOCATION),
         }
         if (isIncome && form.incomeSourceId) payload.incomeSourceId = form.incomeSourceId
         if (editing) await updateTransaction(editing.id, payload)
         else await addTransaction(payload)
       }
-      onClose()
+      if (!editing && stayOpen) {
+        // Tipe, tanggal, rekening & lokasi dipertahankan (belanja beberapa barang di tempat yang sama);
+        // sisanya dikosongkan untuk transaksi berikutnya.
+        const label = useInstallment
+          ? `Cicilan ${form.note.trim() || availableCats.find((c) => c.id === form.categoryId)?.name || ''}`.trim()
+          : form.note.trim() || (isTransfer ? 'Transfer' : availableCats.find((c) => c.id === form.categoryId)?.name || 'Transaksi')
+        setSavedCount((n) => n + 1)
+        setLastSaved(`${label}, ${formatRupiah(Number(form.amount))}`)
+        setForm({
+          ...empty(form.type),
+          date: form.date,
+          accountId: form.accountId,
+          fromAccountId: form.fromAccountId,
+          toAccountId: form.toAccountId,
+          ...locationOf(form),
+        })
+        setAmountStr('')
+        setFeeStr('')
+        setInterestStr('')
+        setMonthlyStr('')
+        amountRef.current?.focus()
+      } else {
+        onClose()
+      }
     } catch (e) {
       setErr(e.message || 'Gagal menyimpan')
     } finally {
@@ -175,7 +251,14 @@ export default function TransactionForm({ open, onClose, editing }) {
       title={editing ? 'Edit Transaksi' : 'Tambah Transaksi'}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>Batal</Button>
+          {!editing && (
+            <label className="mr-auto inline-flex items-center gap-2 min-h-11 sm:min-h-0 text-xs font-medium text-fg cursor-pointer select-none">
+              <Toggle checked={stayOpen} onChange={changeStayOpen} />
+              Tetap di sini
+            </label>
+          )}
+          {editing && onDelete && <FormDeleteButton onClick={onDelete} disabled={saving} />}
+          <Button variant="secondary" onClick={onClose} disabled={saving}>{savedCount > 0 ? 'Selesai' : 'Batal'}</Button>
           <Button onClick={handleSave} disabled={!canSave || saving}>
             {saving ? 'Menyimpan…' : editing ? 'Simpan Perubahan' : useInstallment ? 'Buat Cicilan' : 'Simpan'}
           </Button>
@@ -191,7 +274,22 @@ export default function TransactionForm({ open, onClose, editing }) {
             { value: 'transfer', label: 'Transfer' },
           ]}
           value={form.type}
-          onChange={(v) => set({ type: v, categoryId: '', installment: false })}
+          onChange={(v) => {
+            // Reset rekening yang jadi tidak valid untuk tipe baru (mis. paylater saat pindah ke income).
+            const okForNew = (id) => {
+              const k = accounts.find((a) => a.id === id)?.kind
+              if (v === 'expense') return k !== 'investment'
+              return k && k !== 'paylater' && k !== 'investment' // income & transfer: cash only
+            }
+            set({
+              type: v,
+              categoryId: '',
+              installment: false,
+              accountId: okForNew(form.accountId) ? form.accountId : '',
+              fromAccountId: okForNew(form.fromAccountId) ? form.fromAccountId : '',
+              toAccountId: okForNew(form.toAccountId) ? form.toAccountId : '',
+            })
+          }}
         />
 
         <div>
@@ -199,11 +297,12 @@ export default function TransactionForm({ open, onClose, editing }) {
           <div className="relative">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted">Rp</span>
             <input
+              ref={amountRef}
               inputMode="numeric"
               value={amountStr}
               onChange={handleAmount}
               placeholder="0"
-              className="w-full h-11 pl-9 pr-3 rounded-lg bg-surface border border-border text-lg font-semibold text-fg tnum placeholder:text-muted/50 focus:border-accent outline-none"
+              className="w-full h-12 pl-9 pr-3 rounded-md bg-surface-2 border border-border hover:border-muted/50 focus:bg-bg text-xl font-semibold text-fg tnum placeholder:text-muted focus:border-fg outline-none transition-colors"
             />
           </div>
         </div>
@@ -216,22 +315,23 @@ export default function TransactionForm({ open, onClose, editing }) {
             <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
               <Select label="Dari" value={form.fromAccountId} onChange={(e) => set({ fromAccountId: e.target.value })}>
                 <option value="">Rekening asal</option>
-                {accounts.map((a) => (
+                {cashOnly.map((a) => (
                   <option key={a.id} value={a.id} disabled={a.id === form.toAccountId}>{a.name}</option>
                 ))}
               </Select>
-              <div className="h-9 flex items-center justify-center text-muted">
+              <div className="h-9 touch:h-11 flex items-center justify-center text-muted">
                 <ArrowRight size={16} />
               </div>
               <Select label="Ke" value={form.toAccountId} onChange={(e) => set({ toAccountId: e.target.value })}>
                 <option value="">Rekening tujuan</option>
-                {accounts.map((a) => (
+                {cashOnly.map((a) => (
                   <option key={a.id} value={a.id} disabled={a.id === form.fromAccountId}>{a.name}</option>
                 ))}
               </Select>
+              <p className="col-span-3 text-xs text-muted -mt-1">Transfer hanya antar rekening cash. Bayar tagihan pay later lewat menu Pay Later.</p>
             </div>
             {form.fromAccountId && form.fromAccountId === form.toAccountId && (
-              <p className="text-2xs text-negative">Rekening asal dan tujuan tidak boleh sama.</p>
+              <p className="text-xs text-negative">Rekening asal dan tujuan tidak boleh sama.</p>
             )}
 
             <div className="grid grid-cols-2 gap-3">
@@ -244,13 +344,13 @@ export default function TransactionForm({ open, onClose, editing }) {
                     value={feeStr}
                     onChange={handleFee}
                     placeholder="0"
-                    className="w-full h-9 pl-9 pr-3 rounded-lg bg-surface border border-border text-base sm:text-sm text-fg tnum placeholder:text-muted/50 focus:border-accent outline-none"
+                    className="w-full h-9 touch:h-11 pl-9 pr-3 rounded-md bg-surface-2 border border-border hover:border-muted/50 focus:bg-bg text-base sm:text-sm text-fg tnum placeholder:text-muted focus:border-fg outline-none transition-colors"
                   />
                 </div>
               </div>
               {Number(form.fee) > 0 && (
                 <Select label="Kategori biaya" value={form.feeCategoryId} onChange={(e) => set({ feeCategoryId: e.target.value })}>
-                  <option value="">— Tidak dicatat —</option>
+                  <option value="">Tidak dicatat</option>
                   {expenseCats.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
@@ -269,7 +369,7 @@ export default function TransactionForm({ open, onClose, editing }) {
               </Select>
               <Select label="Rekening" value={form.accountId} onChange={(e) => set({ accountId: e.target.value, installment: false })}>
                 <option value="">Pilih rekening</option>
-                {accounts.map((a) => (
+                {accountOptions.map((a) => (
                   <option key={a.id} value={a.id}>{a.name}{a.kind === 'paylater' ? ' (pay later)' : ''}</option>
                 ))}
               </Select>
@@ -277,7 +377,7 @@ export default function TransactionForm({ open, onClose, editing }) {
 
             {isIncome && (
               <Select label="Sumber Pemasukan (opsional)" value={form.incomeSourceId} onChange={(e) => set({ incomeSourceId: e.target.value })}>
-                <option value="">— Tidak ditentukan —</option>
+                <option value="">Tidak ditentukan</option>
                 {incomeSources.map((s) => (
                   <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
@@ -285,10 +385,10 @@ export default function TransactionForm({ open, onClose, editing }) {
             )}
 
             {canInstallment && (
-              <div className="rounded-lg border border-border bg-surface-2/40 p-3 space-y-3">
+              <div className="border-t border-border pt-3 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 text-sm font-medium text-fg">
-                    <CreditCard size={15} className="text-accent" /> Cicilan
+                    <CreditCard size={15} className="text-muted" /> Cicilan
                   </span>
                   <Toggle checked={form.installment} onChange={(v) => set({ installment: v })} />
                 </div>
@@ -303,7 +403,7 @@ export default function TransactionForm({ open, onClose, editing }) {
                             key={t}
                             type="button"
                             onClick={() => set({ tenorMode: 'preset', tenor: t })}
-                            className={`h-8 px-3 rounded-lg text-xs font-medium border transition-colors ${form.tenorMode === 'preset' && form.tenor === t ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:text-fg'}`}
+                            className={`h-8 touch:h-11 px-3 rounded-md text-xs font-medium border transition-colors ${form.tenorMode === 'preset' && form.tenor === t ? 'border-fg bg-surface-2 text-fg' : 'border-border text-muted hover:text-fg'}`}
                           >
                             {t}x
                           </button>
@@ -311,7 +411,7 @@ export default function TransactionForm({ open, onClose, editing }) {
                         <button
                           type="button"
                           onClick={() => set({ tenorMode: 'custom' })}
-                          className={`h-8 px-3 rounded-lg text-xs font-medium border transition-colors ${form.tenorMode === 'custom' ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted hover:text-fg'}`}
+                          className={`h-8 touch:h-11 px-3 rounded-md text-xs font-medium border transition-colors ${form.tenorMode === 'custom' ? 'border-fg bg-surface-2 text-fg' : 'border-border text-muted hover:text-fg'}`}
                         >
                           Custom
                         </button>
@@ -323,7 +423,7 @@ export default function TransactionForm({ open, onClose, editing }) {
                             value={form.customTenor}
                             onChange={(e) => set({ customTenor: e.target.value.replace(/[^\d]/g, '') })}
                             placeholder="mis. 15"
-                            className="w-full h-9 pl-3 pr-8 rounded-lg bg-surface border border-border text-base sm:text-sm text-fg tnum focus:border-accent outline-none"
+                            className="w-full h-9 touch:h-11 pl-3 pr-8 rounded-md bg-surface-2 border border-border hover:border-muted/50 focus:bg-bg text-base sm:text-sm text-fg tnum focus:border-fg outline-none transition-colors"
                           />
                           <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">x</span>
                         </div>
@@ -361,7 +461,7 @@ export default function TransactionForm({ open, onClose, editing }) {
                               value={interestStr}
                               onChange={handleInterest}
                               placeholder="0"
-className="w-full h-9 pl-9 pr-3 rounded-lg bg-surface border border-border text-base sm:text-sm text-fg tnum focus:border-accent outline-none"
+                              className="w-full h-9 touch:h-11 pl-9 pr-3 rounded-md bg-surface-2 border border-border hover:border-muted/50 focus:bg-bg text-base sm:text-sm text-fg tnum focus:border-fg outline-none transition-colors"
                             />
                           </div>
                         ) : (
@@ -372,11 +472,11 @@ className="w-full h-9 pl-9 pr-3 rounded-lg bg-surface border border-border text-
                                 value={form.interestPct}
                                 onChange={(e) => set({ interestPct: e.target.value.replace(/[^\d.,]/g, '') })}
                                 placeholder="0"
-                                className="w-full h-9 pl-3 pr-8 rounded-lg bg-surface border border-border text-base sm:text-sm text-fg tnum focus:border-accent outline-none"
+                                className="w-full h-9 touch:h-11 pl-3 pr-8 rounded-md bg-surface-2 border border-border hover:border-muted/50 focus:bg-bg text-base sm:text-sm text-fg tnum focus:border-fg outline-none transition-colors"
                               />
                               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">%</span>
                             </div>
-                            <p className="text-2xs text-muted mt-1">
+                            <p className="text-xs text-muted mt-1">
                               {parseFloat(String(form.interestPct).replace(',', '.')) > 0
                                 ? `${form.interestPct}% dari pokok = ${formatRupiah(interestRp)}/bln (flat)`
                                 : 'Persen flat dari harga pokok, per bulan.'}
@@ -394,20 +494,20 @@ className="w-full h-9 pl-9 pr-3 rounded-lg bg-surface border border-border text-
                             value={monthlyStr}
                             onChange={handleMonthly}
                             placeholder="0"
-                            className="w-full h-9 pl-9 pr-3 rounded-lg bg-surface border border-border text-sm text-fg tnum focus:border-accent outline-none"
+                            className="w-full h-9 touch:h-11 pl-9 pr-3 rounded-md bg-surface-2 border border-border hover:border-muted/50 focus:bg-bg text-base sm:text-sm text-fg tnum focus:border-fg outline-none transition-colors"
                           />
                         </div>
                       </div>
                     )}
 
-                    <div className="rounded-lg bg-accent/[0.06] border border-accent/20 p-3 text-sm">
-                      <div className="flex justify-between text-fg">
+                    <div className="rounded-md bg-surface-2 p-3 text-sm">
+                      <div className="flex flex-wrap justify-between gap-x-3 text-fg">
                         <span className="text-muted">Tagihan / bulan</span>
-                        <span className="font-semibold tnum">{formatRupiah(computedMonthly)}</span>
+                        <span className="font-semibold tnum whitespace-nowrap">{formatRupiah(computedMonthly)}</span>
                       </div>
-                      <div className="flex justify-between text-2xs text-muted mt-1">
+                      <div className="flex flex-wrap justify-between gap-x-3 text-xs text-muted mt-1">
                         <span>Total {effectiveTenor}x</span>
-                        <span className="tnum">{formatRupiah(computedMonthly * effectiveTenor)}</span>
+                        <span className="tnum whitespace-nowrap">{formatRupiah(computedMonthly * effectiveTenor)}</span>
                       </div>
                     </div>
                   </>
@@ -421,7 +521,49 @@ className="w-full h-9 pl-9 pr-3 rounded-lg bg-surface border border-border text-
 
         <Textarea label={useInstallment ? 'Nama barang / catatan' : 'Catatan (opsional)'} rows={2} value={form.note} onChange={(e) => set({ note: e.target.value })} placeholder={isTransfer ? 'mis. Top up GoPay' : useInstallment ? 'mis. iPhone 15' : 'mis. Makan siang di kantin'} />
 
+        {/* Lokasi hanya untuk pengeluaran & pemasukan biasa: transfer tidak punya tempat, cicilan dicatat lewat tagihan.
+            Disembunyikan di balik saklar (keputusan owner) supaya form tetap pendek; mematikan saklar menghapus lokasi. */}
+        {!isTransfer && !useInstallment && (
+          <div className="border-t border-border pt-3 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2 text-sm font-medium text-fg">
+                <MapPin size={15} className="text-muted" aria-hidden="true" /> Tambah lokasi
+              </span>
+              <Toggle
+                checked={showLocation}
+                label="Tambah lokasi"
+                onChange={(v) => {
+                  setShowLocation(v)
+                  if (!v) set({ ...NO_LOCATION, placeName: '', placeAddress: '' })
+                }}
+              />
+            </div>
+            {showLocation && (
+              <LocationField
+                label={null}
+                value={locationOf(form)}
+                onChange={(loc) => set(loc || { ...NO_LOCATION, placeName: '', placeAddress: '' })}
+                savedPlaces={savedPlaces}
+                bias={locationOf(form) || searchBias}
+              />
+            )}
+          </div>
+        )}
+
+        {!accountKindValid && (form.accountId || form.fromAccountId || form.toAccountId) && (
+          <p className="text-xs text-warning">
+            Rekening yang dipilih tidak valid untuk tipe transaksi ini. Pilih rekening cash{form.type === 'expense' ? ' atau pay later' : ''}.
+          </p>
+        )}
+
         {err && <p className="text-xs text-negative">{err}</p>}
+
+        {savedCount > 0 && (
+          <p role="status" className="flex items-start gap-2 text-xs text-fg">
+            <CheckCircle2 size={14} className="text-positive shrink-0 mt-px" />
+            <span>{savedCount} transaksi tersimpan. Terakhir: {lastSaved}</span>
+          </p>
+        )}
       </div>
     </Modal>
   )

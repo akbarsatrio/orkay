@@ -34,8 +34,8 @@ async function main() {
   console.log('\n=== set_budget: makan 2jt ===')
   console.log(t(await call('set_budget', { category: 'makan', limit: '2jt' })))
 
-  console.log('\n=== budget_status ===')
-  console.log(t(await call('budget_status', {})))
+  console.log('\n=== get_budget_status ===')
+  console.log(t(await call('get_budget_status', {})))
 
   console.log('\n=== CLEANUP ===')
   console.log(t(await call('delete_recurring', { name: 'Test Netflix MCP' })))

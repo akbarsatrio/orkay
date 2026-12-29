@@ -2,22 +2,24 @@ import express from 'express'
 import cors from 'cors'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { query, queryOne, parseRecurring, initDb } from './db.js'
+import { query, parseRecurring, initDb } from './db.js'
 import { ensureSettings } from './seed.js'
 import { wrap } from './routes/helpers.js'
 import { config } from './config.js'
 import { createToken, checkPin, requireAuth, loginRateLimit, resetRateLimit } from './auth.js'
 
 import categories from './routes/categories.js'
-import accounts from './routes/accounts.js'
+import accounts, { toClient as accountToClient } from './routes/accounts.js'
 import incomeSources from './routes/incomeSources.js'
 import transactions from './routes/transactions.js'
 import recurring from './routes/recurring.js'
 import budgets from './routes/budgets.js'
-import settings from './routes/settings.js'
+import settings, { loadSettings } from './routes/settings.js'
 import installments from './routes/installments.js'
 import paylater from './routes/paylater.js'
+import investments from './routes/investments.js'
 import admin from './routes/admin.js'
+import assistant from './routes/assistant.js'
 
 const app = express()
 app.set('trust proxy', 1) // di belakang Nginx/Cloudflare, biar req.ip benar
@@ -60,7 +62,7 @@ app.get('/api/health/ready', async (req, res) => {
 app.use('/api', requireAuth)
 
 app.get('/api/bootstrap', wrap(async (req, res) => {
-  const [categoriesRows, accountsRows, incomeRows, txRows, recRows, budgetRows, instRows, settingsRow] = await Promise.all([
+  const [categoriesRows, accountsRows, incomeRows, txRows, recRows, budgetRows, instRows, snapRows, appSettings] = await Promise.all([
     query('SELECT * FROM categories'),
     query('SELECT * FROM accounts'),
     query('SELECT * FROM income_sources'),
@@ -68,17 +70,19 @@ app.get('/api/bootstrap', wrap(async (req, res) => {
     query('SELECT * FROM recurring'),
     query('SELECT * FROM budgets'),
     query('SELECT * FROM installments'),
-    queryOne('SELECT payDay, theme, currency FROM settings WHERE id = 1'),
+    query('SELECT * FROM investment_snapshots ORDER BY date ASC, id ASC'),
+    loadSettings(),
   ])
   res.json({
     categories: categoriesRows,
-    accounts: accountsRows,
+    accounts: accountsRows.map(accountToClient),
     incomeSources: incomeRows,
     transactions: txRows,
     recurring: recRows.map(parseRecurring),
     budgets: budgetRows,
     installments: instRows.map((i) => ({ ...i, active: !!i.active })),
-    settings: settingsRow || { payDay: 28, theme: 'light', currency: 'IDR' },
+    investmentSnapshots: snapRows,
+    settings: appSettings,
   })
 }))
 
@@ -91,7 +95,12 @@ app.use('/api/budgets', budgets)
 app.use('/api/settings', settings)
 app.use('/api/installments', installments)
 app.use('/api/paylater', paylater)
+app.use('/api/investments', investments)
 app.use('/api/admin', admin)
+app.use('/api/assistant', assistant)
+
+// Konfigurasi klien yang butuh login (token peta tidak ikut di bundle JS publik). `assistant`: tombol asisten AI tampil.
+app.get('/api/config', (req, res) => res.json({ mapboxToken: config.mapboxToken, assistant: config.assistantEnabled }))
 
 // ---- Serve React build di production (SPA fallback) ----
 if (config.isProd) {
