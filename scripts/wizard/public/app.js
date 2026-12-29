@@ -61,7 +61,7 @@ async function runPreflight() {
     warn: !pf.deps.installed,
     label: pf.deps.installed
       ? 'Dependency aplikasi sudah terpasang'
-      : 'Dependency belum terpasang — akan dipasang otomatis saat instalasi',
+      : 'Dependency belum terpasang, akan dipasang otomatis saat instalasi',
   })
   checks.push({
     ok: true,
@@ -70,7 +70,7 @@ async function runPreflight() {
       ? 'Docker aktif (opsi database otomatis tersedia)'
       : pf.docker.installed
         ? 'Docker terpasang tapi belum berjalan (nyalakan jika ingin DB otomatis)'
-        : 'Docker tidak terpasang (opsional — hanya untuk DB otomatis)',
+        : 'Docker tidak terpasang (opsional, hanya untuk DB otomatis)',
   })
 
   box.innerHTML = checks
@@ -93,11 +93,18 @@ async function runPreflight() {
 $('#btn-recheck').addEventListener('click', runPreflight)
 $('#to-step-1').addEventListener('click', () => goStep(1))
 
+// Tandai satu baris sebagai pilihan aktif di grupnya.
+function selectOption(group, chosen) {
+  $$(group).forEach((x) => {
+    x.classList.toggle('selected', x === chosen)
+    x.setAttribute('aria-pressed', String(x === chosen))
+  })
+}
+
 // ---------- Step 1: mode ----------
 $$('.mode-card').forEach((c) =>
   c.addEventListener('click', () => {
-    $$('.mode-card').forEach((x) => x.classList.remove('selected'))
-    c.classList.add('selected')
+    selectOption('.mode-card', c)
     state.mode = c.dataset.mode
   })
 )
@@ -125,12 +132,12 @@ $('#to-step-3').addEventListener('click', () => {
   const badge = $('#docker-badge')
   if (state.dockerAvailable) {
     dockerCard.disabled = false
-    badge.textContent = '✅ Docker siap'
-    badge.style.color = 'var(--green)'
+    badge.textContent = 'Docker siap'
+    badge.className = 'option-note ok'
   } else {
     dockerCard.disabled = true
-    badge.textContent = '⚠️ Docker tidak aktif'
-    badge.style.color = 'var(--amber)'
+    badge.textContent = 'Docker tidak aktif'
+    badge.className = 'option-note warn'
   }
   goStep(3)
 })
@@ -139,8 +146,7 @@ $('#to-step-3').addEventListener('click', () => {
 $$('.db-card').forEach((c) =>
   c.addEventListener('click', () => {
     if (c.disabled) return
-    $$('.db-card').forEach((x) => x.classList.remove('selected'))
-    c.classList.add('selected')
+    selectOption('.db-card', c)
     state.dbProvider = c.dataset.db
     $('#db-host-form').classList.toggle('hidden', state.dbProvider !== 'host')
     $('#db-docker-form').classList.toggle('hidden', state.dbProvider !== 'docker')
@@ -189,6 +195,7 @@ async function startInstall() {
   const logEl = $('#install-log')
   const bar = $('#progress-bar')
   logEl.textContent = ''
+  bar.classList.remove('fail')
   bar.style.width = '5%'
   let pct = 5
 
@@ -224,8 +231,8 @@ async function startInstall() {
         state.result = data
         setTimeout(() => showDone(data), 400)
       } else if (type === 'error') {
-        logEl.textContent += '\n❌ ERROR: ' + data + '\n'
-        bar.style.background = 'var(--red)'
+        logEl.textContent += '\nERROR: ' + data + '\n'
+        bar.classList.add('fail')
         alert('Instalasi gagal:\n' + data + '\n\nCek log untuk detail.')
       }
     }
@@ -235,11 +242,11 @@ async function startInstall() {
 function showDone(d) {
   goStep(5)
   $('#done-summary').innerHTML = `
-    <div>Nama aplikasi: <b>${d.name}</b> (${d.mode})</div>
-    <div>PIN masuk:</div>
-    <div class="pin-big">${d.pin}</div>
-    <div>Alamat aplikasi: <b>${d.url}</b></div>
-    <div>Port: server ${d.ports.server} · web ${d.ports.vite}${d.mode === 'full' ? ' · brain ' + d.ports.brain : ''}</div>`
+    <div class="summary-label">PIN masuk</div>
+    <div class="pin-big" style="--chars: ${d.pin.length}">${d.pin}</div>
+    <div class="summary-row"><span>Nama aplikasi</span><span><b>${d.name}</b> (${d.mode})</span></div>
+    <div class="summary-row"><span>Alamat aplikasi</span><b>${d.url}</b></div>
+    <div class="summary-row"><span>Port</span><span>server ${d.ports.server} · web ${d.ports.vite}${d.mode === 'full' ? ' · brain ' + d.ports.brain : ''}</span></div>`
   $('#btn-open-app').onclick = async () => {
     // start instance kalau belum jalan, lalu buka
     await apiFetch('/api/start', {
@@ -291,7 +298,7 @@ function instanceRow(i) {
           i.running
             ? `<button class="btn ghost small" data-act="open" data-url="${i.url}">Buka</button>
                <button class="btn ghost small" data-act="stop">Stop</button>`
-            : `<button class="btn primary small" data-act="start">Jalankan</button>`
+            : `<button class="btn ghost small" data-act="start">Jalankan</button>`
         }
         <button class="btn ghost small" data-act="export">Export</button>
         <button class="btn ghost small danger-text" data-act="delete">Hapus</button>
@@ -349,7 +356,7 @@ $('#export-go').addEventListener('click', async () => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: exportName, domain: $('#export-domain').value.trim() }),
   }).then((r) => r.json())
-  out.textContent = r.ok ? `✅ Tersimpan di:\n${r.dir}\n\n${r.output || ''}` : `❌ ${r.error}`
+  out.textContent = r.ok ? `Tersimpan di:\n${r.dir}\n\n${r.output || ''}` : `Gagal: ${r.error}`
 })
 
 // ---------- Delete modal ----------
@@ -401,7 +408,7 @@ $('#delete-go').addEventListener('click', async () => {
   }).then((r) => r.json())
 
   if (r.ok) {
-    let msg = `✅ Aplikasi "${r.name}" dihapus.`
+    let msg = `Aplikasi "${r.name}" dihapus.`
     if (r.stopped) msg += ' Proses dihentikan.'
     if (r.data) {
       msg +=
@@ -417,7 +424,7 @@ $('#delete-go').addEventListener('click', async () => {
       loadInstances()
     }, 1400)
   } else {
-    out.textContent = `❌ ${r.message || r.error || 'Gagal menghapus.'}`
+    out.textContent = r.message || r.error || 'Gagal menghapus.'
     refreshDeleteButton()
   }
 })

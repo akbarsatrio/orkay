@@ -166,7 +166,7 @@ async function handleTestMysql(res, body) {
     return sendJson(res, 200, {
       ok: false,
       needInstall: true,
-      message: 'Dependency belum terpasang. Klik "Pasang & Jalankan" — koneksi akan dites saat instalasi.',
+      message: 'Dependency belum terpasang. Klik "Pasang & Jalankan", koneksi akan dites saat instalasi.',
     })
   }
   const { hasMysqlDriver } = await loadMysql()

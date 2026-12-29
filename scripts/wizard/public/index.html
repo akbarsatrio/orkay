@@ -3,11 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Orkay — Pemasangan</title>
+    <title>Orkay · Pemasangan</title>
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#161616" media="(prefers-color-scheme: dark)" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/style.css" />
@@ -15,15 +18,16 @@
   <body>
     <div class="app">
       <header class="topbar">
-        <div class="brand">
-          <img src="/wallet.svg" alt="Orkay" class="logo" />
-          <span>Orkay</span>
-          <span class="tag">Pemasangan</span>
+        <div class="topbar-inner">
+          <div class="brand">
+            <img src="/wordmark.svg" alt="Orkay" class="wordmark" />
+            <span class="brand-label">Pemasangan</span>
+          </div>
+          <nav class="tabs">
+            <button class="tab active" data-view="wizard">Pasang Baru</button>
+            <button class="tab" data-view="manage">Kelola Aplikasi</button>
+          </nav>
         </div>
-        <nav class="tabs">
-          <button class="tab active" data-view="wizard">Pasang Baru</button>
-          <button class="tab" data-view="manage">Kelola Aplikasi</button>
-        </nav>
       </header>
 
       <!-- ============ WIZARD ============ -->
@@ -39,7 +43,7 @@
 
         <!-- Step 0: preflight -->
         <section class="panel" data-panel="0">
-          <h1>Selamat datang 👋</h1>
+          <h1>Selamat datang</h1>
           <p class="sub">Wizard ini akan memasang aplikasi Orkay di komputer/server ini. Kami cek dulu kesiapannya.</p>
           <div id="preflight" class="checks">
             <div class="check loading">Memeriksa sistem…</div>
@@ -55,16 +59,20 @@
         <section class="panel hidden" data-panel="1">
           <h1>Mau pakai yang mana?</h1>
           <p class="sub">Pilih fitur yang kamu butuhkan. Bisa diubah nanti.</p>
-          <div class="cards">
-            <button class="card mode-card selected" data-mode="web">
-              <div class="card-icon">💻</div>
-              <div class="card-title">Aplikasi Web</div>
-              <div class="card-desc">Catat keuangan lewat browser. Paling simpel & cepat.</div>
+          <div class="options">
+            <button class="option mode-card selected" data-mode="web" aria-pressed="true">
+              <span class="option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></svg></span>
+              <span class="option-text">
+                <span class="option-title">Aplikasi Web</span>
+                <span class="option-desc">Catat keuangan lewat browser. Paling simpel & cepat.</span>
+              </span>
             </button>
-            <button class="card mode-card" data-mode="full">
-              <div class="card-icon">🤖</div>
-              <div class="card-title">Web + WhatsApp/AI</div>
-              <div class="card-desc">Tambah asisten AI via WhatsApp. Butuh API key (bisa diisi nanti).</div>
+            <button class="option mode-card" data-mode="full" aria-pressed="false">
+              <span class="option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" /></svg></span>
+              <span class="option-text">
+                <span class="option-title">Web + WhatsApp/AI</span>
+                <span class="option-desc">Tambah asisten AI via WhatsApp. Butuh API key (bisa diisi nanti).</span>
+              </span>
             </button>
           </div>
           <div class="actions">
@@ -100,23 +108,27 @@
         <section class="panel hidden" data-panel="3">
           <h1>Tempat penyimpanan data</h1>
           <p class="sub">Data keuangan disimpan di database. Pilih cara penyediaannya.</p>
-          <div class="cards">
-            <button class="card db-card selected" data-db="host">
-              <div class="card-icon">🗄️</div>
-              <div class="card-title">MySQL sudah ada</div>
-              <div class="card-desc">Saya sudah punya MySQL terpasang. Wizard tinggal membuatkan database-nya.</div>
+          <div class="options">
+            <button class="option db-card selected" data-db="host" aria-pressed="true">
+              <span class="option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0" /></svg></span>
+              <span class="option-text">
+                <span class="option-title">MySQL sudah ada</span>
+                <span class="option-desc">Saya sudah punya MySQL terpasang. Wizard tinggal membuatkan database-nya.</span>
+              </span>
             </button>
-            <button class="card db-card" data-db="docker" id="db-docker-card">
-              <div class="card-icon">🐳</div>
-              <div class="card-title">Otomatis (Docker)</div>
-              <div class="card-desc">Wizard menyiapkan MySQL sendiri lewat Docker. Tidak perlu install MySQL manual.</div>
-              <div class="card-badge" id="docker-badge"></div>
+            <button class="option db-card" data-db="docker" id="db-docker-card" aria-pressed="false">
+              <span class="option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16ZM3.3 7l8.7 5 8.7-5M12 22V12" /></svg></span>
+              <span class="option-text">
+                <span class="option-title">Otomatis (Docker)</span>
+                <span class="option-desc">Wizard menyiapkan MySQL sendiri lewat Docker. Tidak perlu install MySQL manual.</span>
+                <span class="option-note" id="docker-badge"></span>
+              </span>
             </button>
           </div>
 
           <!-- form kredensial admin untuk opsi host -->
           <div id="db-host-form" class="db-form">
-            <p class="sub">Masukkan akses admin MySQL (untuk membuat database sekali saja — tidak disimpan).</p>
+            <p class="sub">Masukkan akses admin MySQL (untuk membuat database sekali saja, tidak disimpan).</p>
             <div class="grid2">
               <div class="field"><label>Host</label><input id="db-host" value="localhost" /></div>
               <div class="field"><label>Port</label><input id="db-port" value="3306" /></div>
@@ -128,7 +140,7 @@
           </div>
 
           <div id="db-docker-form" class="db-form hidden">
-            <p class="hint">✅ Docker terdeteksi. Wizard akan membuat 1 container MySQL khusus untuk aplikasi ini. Data tersimpan aman walau container dimatikan.</p>
+            <p class="hint">Docker terdeteksi. Wizard akan membuat 1 container MySQL khusus untuk aplikasi ini. Data tersimpan aman walau container dimatikan.</p>
           </div>
 
           <!-- LLM config (mode full) -->
@@ -157,11 +169,11 @@
 
         <!-- Step 5: done -->
         <section class="panel hidden" data-panel="5">
-          <h1>🎉 Selesai!</h1>
+          <h1>Selesai!</h1>
           <p class="sub">Aplikasi Orkay sudah terpasang dan berjalan.</p>
           <div class="summary" id="done-summary"></div>
           <div class="actions">
-            <button id="btn-open-app" class="btn primary big">Buka Aplikasi</button>
+            <button id="btn-open-app" class="btn primary">Buka Aplikasi</button>
             <button id="btn-add-another" class="btn ghost">Pasang Aplikasi Lain</button>
             <button id="btn-goto-manage" class="btn ghost">Kelola Aplikasi</button>
           </div>
