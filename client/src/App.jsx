@@ -9,6 +9,8 @@ import Topbar from './components/layout/Topbar.jsx'
 import BottomNav from './components/layout/BottomNav.jsx'
 import NewUiNotice from './components/layout/NewUiNotice.jsx'
 import TransactionForm from './components/transactions/TransactionForm.jsx'
+import AssistantPanel from './components/assistant/AssistantPanel.jsx'
+import { AssistantFab } from './components/assistant/AssistantButtons.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Transactions from './pages/Transactions.jsx'
 import Accounts from './pages/Accounts.jsx'
@@ -22,6 +24,8 @@ import { useIsMobile } from './components/ui/SwipeRow.jsx'
 
 // Peta dimuat terpisah: mapbox-gl besar dan hanya dibutuhkan di menu ini.
 const TransactionMap = lazy(() => import('./pages/TransactionMap.jsx'))
+// Wrapped dimuat terpisah: GSAP hanya dipakai di sini.
+const Wrapped = lazy(() => import('./pages/Wrapped.jsx'))
 
 const meta = {
   '/': { title: 'Dashboard', subtitle: 'Ringkasan keuangan kamu' },
@@ -30,8 +34,9 @@ const meta = {
   '/investments': { title: 'Investasi', subtitle: 'Portofolio & untung/rugi mark-to-market' },
   '/recurring': { title: 'Tagihan Rutin', subtitle: 'Pengeluaran tetap tiap bulan' },
   '/budgets': { title: 'Anggaran', subtitle: 'Batas pengeluaran per kategori' },
-  '/reports': { title: 'Laporan', subtitle: 'Rekap bulanan keuangan' },
+  '/reports': { title: 'Laporan', subtitle: 'Rekap bulanan & tahunan keuangan' },
   '/peta': { title: 'Peta Transaksi', subtitle: 'Di mana uang kamu keluar' },
+  '/wrapped': { title: 'Wrapped', subtitle: 'Rekap setahun yang bisa diputar' },
   '/settings': { title: 'Pengaturan', subtitle: 'Kategori, sumber dana & payday' },
 }
 
@@ -90,6 +95,14 @@ export default function App() {
           </Suspense>
         )}
       />
+      <Route
+        path="/wrapped"
+        element={(
+          <Suspense fallback={<p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={16} className="animate-spin" aria-hidden="true" /> Memuat Wrapped…</p>}>
+            <Wrapped />
+          </Suspense>
+        )}
+      />
       <Route path="/settings/:section?" element={<Settings />} />
     </Routes>
   )
@@ -116,6 +129,9 @@ export default function App() {
 
       <BottomNav onQuickAdd={() => setTxOpen(true)} />
       <TransactionForm open={txOpen} onClose={() => setTxOpen(false)} />
+      {/* Asisten AI di semua halaman: tombol melayang di desktop; di HP & tablet pemicunya di samping tombol sembunyikan saldo. */}
+      <AssistantFab onMap={fullBleed} />
+      <AssistantPanel page={{ path: pathname, title: m.title }} />
     </div>
   )
 }

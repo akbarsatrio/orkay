@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import {
-  LayoutDashboard, ArrowLeftRight, Wallet, TrendingUp, Repeat, Target, FileBarChart, MapPinned, Settings, LogOut, Plus,
+  LayoutDashboard, ArrowLeftRight, Wallet, TrendingUp, Repeat, Target, FileBarChart, MapPinned, Clapperboard, Settings, LogOut, Plus,
 } from 'lucide-react'
 import { clearToken } from '../../lib/api.js'
 import Wordmark from '../Wordmark.jsx'
@@ -18,6 +18,7 @@ const groups = [
     { to: '/budgets', label: 'Anggaran', icon: Target },
     { to: '/reports', label: 'Laporan', icon: FileBarChart },
     { to: '/peta', label: 'Peta Transaksi', icon: MapPinned },
+    { to: '/wrapped', label: 'Wrapped', icon: Clapperboard },
     { to: '/settings', label: 'Pengaturan', icon: Settings },
   ],
 ]

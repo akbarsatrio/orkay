@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Pencil, Trash2, Wallet, ArrowDownLeft, ArrowUpRight, TrendingUp, TrendingDown } from 'lucide-react'
+import { Plus, Pencil, Trash2, Wallet, ArrowDownLeft, ArrowUpRight, TrendingUp, TrendingDown, Lock } from 'lucide-react'
 import { Card, Button, Empty, Progress } from '../components/ui/index.jsx'
 import Money from '../components/ui/Money.jsx'
 import SwipeRow, { editDeleteActions, useIsMobile } from '../components/ui/SwipeRow.jsx'
@@ -108,7 +108,14 @@ export default function Accounts() {
                   <CategoryIcon name={acc.icon} color={acc.color} size={18} />
                   <div className="min-w-0">
                     <p className="text-[15px] font-semibold text-fg truncate">{acc.name}</p>
-                    <p className="text-[13px] text-muted">{typeLabels[acc.type] || typeLabels[acc.kind] || 'Lainnya'}</p>
+                    <p className="text-[13px] text-muted">
+                      {typeLabels[acc.type] || typeLabels[acc.kind] || 'Lainnya'}
+                      {acc.locked && (
+                        <span className="inline-flex items-center gap-1 ml-1" title="Tidak dihitung di proyeksi gajian">
+                          · <Lock size={12} aria-hidden="true" /> Dikunci
+                        </span>
+                      )}
+                    </p>
                   </div>
                 </div>
                 {editBtns}

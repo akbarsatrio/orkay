@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom'
 import { ChevronLeft } from 'lucide-react'
 import BalanceToggle from './BalanceToggle.jsx'
+import { AssistantToggle } from '../assistant/AssistantButtons.jsx'
 
 // Judul halaman ikut ter-scroll (tidak sticky) supaya tidak memakan layar HP. Ukurannya sengaja di bawah
 // angka raksasa: judul memberi konteks, angka raksasa jadi fokus. Tema diatur di Pengaturan.
+// Kanan judul: tombol asisten AI (HP & tablet saja) dan tombol sembunyikan saldo.
 // `back`: path tujuan tombol kembali (sub-layar Pengaturan di HP & tablet).
 export default function Topbar({ title, subtitle, back }) {
   return (
@@ -23,7 +25,10 @@ export default function Topbar({ title, subtitle, back }) {
           {subtitle && <p className="text-sm text-muted mt-0.5">{subtitle}</p>}
         </div>
       </div>
-      <BalanceToggle />
+      <div className="flex items-center shrink-0">
+        <AssistantToggle />
+        <BalanceToggle />
+      </div>
     </header>
   )
 }

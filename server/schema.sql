@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS accounts (
   closingDay     INT NOT NULL DEFAULT 1,
   dueDay         INT NOT NULL DEFAULT 1,
   dueMonthOffset INT NOT NULL DEFAULT 1,
-  billingModel   VARCHAR(20) NOT NULL DEFAULT 'statement'
+  billingModel   VARCHAR(20) NOT NULL DEFAULT 'statement',
+  locked         TINYINT(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS income_sources (
@@ -48,6 +49,7 @@ CREATE TABLE IF NOT EXISTS transactions (
   placeName      VARCHAR(255),
   placeAddress   VARCHAR(500),
   placeId        VARCHAR(80),
+  placeRadius    SMALLINT,
   INDEX idx_tx_date (date),
   INDEX idx_tx_account (accountId)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

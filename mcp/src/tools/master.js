@@ -23,15 +23,28 @@ export function registerMasterTools(server) {
   )
 
   server.tool(
+    'list_income_sources',
+    'Daftar sumber pemasukan (mis. Gaji, Freelance) yang dipakai add_income & filter laporan.',
+    {},
+    safeTool(async () => {
+      const { incomeSources = [] } = await client.bootstrap()
+      if (!incomeSources.length) return text('Belum ada sumber pemasukan.')
+      return text(`💼 *Sumber Pemasukan*\n\n${incomeSources.map((s) => s.name).join(', ')}`)
+    })
+  )
+
+  server.tool(
     'list_accounts',
-    'Daftar semua rekening + jenisnya (cash / investasi / pay later).',
+    'Daftar semua rekening + jenisnya (cash / investasi / pay later). Rekening bertanda (dikunci) tidak dihitung di ' +
+      'proyeksi gajian.',
     {},
     safeTool(async () => {
       const { accounts } = await client.bootstrap()
       if (!accounts.length) return text('Belum ada rekening.')
       let out = '🏦 *Rekening*'
-      const cash = accounts.filter((a) => a.kind !== 'paylater' && a.kind !== 'investment').map((a) => a.name)
-      const inv = accounts.filter((a) => a.kind === 'investment').map((a) => a.name)
+      const label = (a) => (a.locked ? `${a.name} (dikunci)` : a.name)
+      const cash = accounts.filter((a) => a.kind !== 'paylater' && a.kind !== 'investment').map(label)
+      const inv = accounts.filter((a) => a.kind === 'investment').map(label)
       const pl = accounts.filter((a) => a.kind === 'paylater').map((a) => a.name)
       if (cash.length) out += `\n\nCash: ${cash.join(', ')}`
       if (inv.length) out += `\n\nInvestasi: ${inv.join(', ')}`

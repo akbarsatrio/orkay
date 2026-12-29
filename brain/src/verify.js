@@ -1,4 +1,4 @@
-// Keamanan webhook: verifikasi HMAC signature dari OpenWA + whitelist nomor.
+// Keamanan: HMAC signature webhook OpenWA + whitelist nomor, dan rahasia bersama untuk chat web.
 import 'dotenv/config'
 import crypto from 'node:crypto'
 
@@ -42,4 +42,16 @@ export function isAllowed(number) {
   if (ALLOWED.length === 0) return true
   const n = normalizeNumber(number)
   return ALLOWED.some((a) => normalizeNumber(a) === n)
+}
+
+// Chat web dipanggil server Orkay (setelah login PIN), bukan browser: rahasia bersama di header X-Brain-Secret.
+// Wajib diisi, tidak ada mode lewati: semua route Brain bisa ikut terbuka ke publik lewat proxy /wa/ di Nginx.
+const INTERNAL_SECRET = process.env.BRAIN_INTERNAL_SECRET || ''
+export const webChatEnabled = Boolean(INTERNAL_SECRET)
+
+export function verifyInternal(req) {
+  if (!INTERNAL_SECRET) return false
+  const a = Buffer.from(String(req.headers['x-brain-secret'] || ''))
+  const b = Buffer.from(INTERNAL_SECRET)
+  return a.length === b.length && crypto.timingSafeEqual(a, b)
 }

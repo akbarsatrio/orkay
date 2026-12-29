@@ -1,17 +1,19 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts'
 import ChartTooltip from './ChartTooltip.jsx'
 import { formatRupiah } from '../../lib/format.js'
-import { Empty } from '../ui/index.jsx'
+import { Empty, cx } from '../ui/index.jsx'
 import { PieChart as PieIcon } from 'lucide-react'
 
-export default function CategoryDonut({ data }) {
+// `stacked`: donut di atas legenda di semua lebar layar, untuk wadah sempit seperti panel asisten (lebar layar
+// besar, tapi wadahnya cuma ~350px, jadi `sm:flex-row` bikin legenda terlalu sempit).
+export default function CategoryDonut({ data, stacked = false }) {
   const total = data.reduce((s, d) => s + d.value, 0)
   if (!total) {
     return <Empty icon={PieIcon} title="Belum ada pengeluaran" description="Data breakdown kategori akan muncul di sini." />
   }
 
   return (
-    <div className="flex flex-col sm:flex-row items-center gap-4">
+    <div className={cx('flex flex-col items-center gap-4', !stacked && 'sm:flex-row')}>
       <div className="relative h-48 w-48 shrink-0">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>

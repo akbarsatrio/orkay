@@ -49,7 +49,7 @@ bahasa visual editorial berbasis angka besar, dial **ENERGY 3 / RHYTHM 2 / MOTIO
 |---|---|---|
 | ENERGY | 3 | Berani lewat **tipografi**, bukan lewat warna, glow, atau animasi: kontras ukuran ekstrem antara angka dan label. |
 | RHYTHM | 2 | Struktur konsisten; pemecahnya adalah satu angka raksasa per layar yang mematahkan grid. |
-| MOTION | 1 | Feedback saja: hover, tekan, buka/tutup sheet dan modal. Tidak ada animasi scroll, angka berhitung, atau loop. |
+| MOTION | 1 | Feedback saja: hover, tekan, buka/tutup sheet dan modal. Tidak ada animasi scroll, angka berhitung, atau loop. Pengecualian (keputusan owner): halaman Wrapped, lihat bagian "Wrapped". |
 
 ---
 
@@ -82,30 +82,36 @@ Fokus dibuat lewat ukuran di posisi yang sudah ada, bukan dengan memindah atau m
 
 | Layar | Keputusan yang dibantu | Angka raksasa |
 |---|---|---|
-| Dashboard | Aman nggak sampai gajian? | Proyeksi saldo sampai gajian, berwarna sesuai status (`positive`/`warning`/`negative`). |
-| Rekening | Uangku ada di mana | Kekayaan bersih (kartu yang sudah ada di `Accounts.jsx`). |
+| Dashboard | Aman nggak sampai gajian? | Proyeksi saldo sampai gajian, berwarna sesuai status (`positive`/`warning`/`negative`). Saldo awalnya tanpa rekening yang dikunci; kalau ada, nama rekeningnya jadi keterangan kecil di bawah "Saldo sekarang". |
+| Rekening | Uangku ada di mana | Kekayaan bersih (kartu yang sudah ada di `Accounts.jsx`), tetap termasuk rekening yang dikunci. Kartu rekening dikunci diberi penanda ikon gembok + "Dikunci" di samping jenisnya; saklar "Kunci rekening" ada di form rekening (tidak untuk pay later). |
 | Investasi | Portofolio untung atau rugi | Total nilai portfolio (kartu yang sudah ada di `Investments.jsx`). |
-| Laporan | Uang ke mana bulan ini | Angka teratas yang sudah ada di halaman Laporan. |
+| Laporan | Uang ke mana bulan ini / tahun ini | Total pengeluaran periode terpilih. Toggle `Segmented` Bulanan/Tahunan di atas pemilih periode; mode Tahunan menambah bagian "Per Bulan" (grafik arus kas + tabel per bulan, nama bulan membuka laporan bulan itu) dan rata-rata pengeluaran per bulan sebagai caption angka raksasa. |
 | Transaksi | Catat cepat & cari transaksi | Tidak ada; fokusnya tombol tambah + daftar. |
 | Tagihan Rutin | Berapa tagihan tetap per bulan, mana yang belum dibayar | Total tagihan aktif / bulan. Jumlah tagihan aktif dan "menunggu konfirmasi" jadi satu baris di bawahnya; tombol Tambah di kanan. |
-| Anggaran | Masih aman belanja bulan ini? | **Terpakai** (total pengeluaran di kategori beranggaran) dengan bar total di bawahnya; total anggaran dan jumlah "lewat batas" jadi satu baris keterangan; tombol Atur di kanan. Baris kategori: nama + badge status, **Sisa** rata kanan (angka penentu keputusan), lalu bar selebar baris dengan "Terpakai / Limit". Bar normal `fg`, ≥ 85% `warning`, ≥ 100% `negative` (aksen oranye tidak dipakai). |
+| Anggaran | Masih aman belanja bulan ini? | **Terpakai** (total pengeluaran di kategori beranggaran) dengan bar total di bawahnya; total anggaran dan jumlah "lewat batas" jadi satu baris keterangan; tombol Atur di kanan. Baris kategori: nama + badge status (sisa < 0 "Lewat" `negative`, sisa tepat 0 "Pas!" `positive`, ≥ 85% "Hampir habis" `warning`), **Sisa** rata kanan (angka penentu keputusan), lalu bar selebar baris dengan "Terpakai / Limit". Bar normal `fg`, ≥ 85% `warning`, > 100% `negative`; tepat 100% belum lewat, tetap `warning` (aksen oranye tidak dipakai). |
 | Settings | Ubah pengaturan | Tidak ada. Bergaya menu pengaturan HP (keputusan owner), datar tanpa kotak (gaya Android). Menu dikelompokkan (Tampilan; Keuangan; Zona Berbahaya); tiap baris: ikon 34px, nama, nilai sekarang di kanan (mis. "Ikut sistem", "Tgl 28", jumlah kategori). **HP & tablet:** `/settings` = menu, tiap baris membuka sub-layar `/settings/:section` dengan tombol kembali di Topbar. **Desktop:** menu di kiri (bagian aktif disorot), isi bagian di kanan; `/settings` membuka Versi tampilan. Pilihan tunggal (versi tampilan, tema) berupa daftar baris dengan centang, bukan `Segmented`. Destroy Data membuka dialog, bukan sub-layar. Bagian didefinisikan di `lib/settingsSections.js`. |
 | Peta Transaksi | Di mana uang paling banyak keluar | Peta itu sendiri; angka **Total berlokasi** (`large`) di panel kanan bersama cakupan "N dari M transaksi punya lokasi" supaya peta tidak terlihat lengkap padahal belum. Detail di bagian "Peta Transaksi" di bawah. |
+| Wrapped | Setahun ini uangku ke mana saja, dan mana yang mau dibagikan | Berbeda di tiap slide. Detail di bagian "Wrapped" di bawah. |
 
 ### Peta Transaksi
 
 - **Peta dasar Mapbox `light-v11` / `dark-v11`** ikut tema: peta monokrom supaya warna kategori pada titik terbaca; aksen
   oranye tidak dipakai di peta.
 - **Tempat** (untuk rincian, Cluster, Heatmap): transaksi dengan `placeId` sama digabung; titik GPS tanpa `placeId` ikut
-  tempat terdekat ≤ 50 m; dua `placeId` berbeda tidak pernah digabung (toko bersebelahan di mal tetap terpisah). Logika di
-  `lib/places.js`. Tempat/titik yang dibuka diberi **lingkaran 50 m** (isian `fg` 8% + garis putus-putus) dan catatan
-  "Transaksi dari titik GPS dalam lingkaran 50 m ikut tempat ini", supaya aturan penggabungan terlihat, bukan tersembunyi.
+  tempat terdekat yang lingkarannya mencakup titik itu; dua `placeId` berbeda tidak pernah digabung (toko bersebelahan di
+  mal tetap terpisah). Logika di `lib/places.js`. **Radius tempat default 20 m (keputusan owner)**, atau diatur manual
+  10 / 20 / 50 / 100 m (`Segmented`) di "Titik dipilih" dan saat mengubah tempat; disimpan di kolom `placeRadius`
+  transaksinya (NULL = default). Titik dengan radius manual diproses lebih dulu supaya jadi pusat tempatnya. Tempat/titik
+  yang dibuka diberi **lingkaran sesuai radiusnya** (isian `fg` 8% + garis putus-putus, ikut berubah saat radius dipilih)
+  dan catatan "Transaksi dari titik GPS dalam lingkaran N m ikut tempat ini", supaya aturan penggabungan terlihat, bukan
+  tersembunyi.
 - **Titik (keputusan owner)**: satu titik per transaksi di koordinat aslinya, tanpa penggabungan; warna = kategori
   transaksinya, luas sebanding nominal (akar, 5–14 px, lebih kecil dari titik tempat karena bisa bertumpuk). Ketuk titik =
   rincian tempatnya. **Cluster**: lingkaran `fg` berlabel total ringkas tanpa "Rp" ("80 rb", "1,2 jt") supaya muat; label
   jadi "N trx" saat saldo disembunyikan. **Heatmap**: ramp kuning → merah tua (konvensi "makin panas makin banyak"), bobot
   nominal atau frekuensi; di zoom dekat memudar jadi titik tempat supaya tetap bisa diketuk.
-- **Rincian tempat**: nama bisa diubah (ikon pensil di judul, berlaku untuk semua transaksi tempat itu di semua periode),
+- **Rincian tempat**: nama dan radius bisa diubah (ikon pensil di judul, berlaku untuk semua transaksi tempat itu di semua
+  periode; kalau tempatnya pecah/gabung karena radius baru, panel ikut ke tempat baru transaksinya),
   dan dua aksi lebar penuh yang sama dengan "Titik dipilih": **Buat transaksi baru di sini** (primer) dan **Pasang ke
   transaksi lama** (sekunder). Lebar penuh & bertumpuk supaya terbaca sebagai sepasang pilihan, bukan dua tombol beda
   ukuran yang membungkus.
@@ -123,20 +129,32 @@ Fokus dibuat lewat ukuran di posisi yang sudah ada, bukan dengan memindah atau m
 - **Panel seringkas mungkin (keputusan owner)**: peta adalah isinya, panel hanya kontrol.
   - **Desktop**: panel kiri atas satu baris: judul, pemilih bulan (atau "Semua waktu"), tombol **Filter**, pilihan mode.
     Filter membuka baris tambahan di panel yang sama (periode, tipe, kategori, rekening, bobot heatmap saat Heatmap);
-    Escape menutupnya. Kolom kanan: panel ringkasan kecil (total, cakupan, sembunyikan saldo, pilihan "Lompat ke
-    tempat") dan panel rincian di bawahnya **hanya saat** tempat/titik dipilih (rincian tempat → "Titik dipilih" →
-    "Pasang ke transaksi lama"), ditutup dengan ×. Daftar "Tempat paling boros" dihapus (keputusan owner).
-  - **HP**: panel atas: judul, tombol Filter (badge oranye = jumlah filter aktif, sama seperti Transaksi; isinya juga
-    pemilih bulan), pilihan mode selebar panel. Panel bawah di atas bottom nav: ringkasan, ditambah rincian saat
-    tempat/titik dipilih (maks 60% tinggi layar). Tombol zoom disembunyikan (cubit dua jari).
+    Escape menutupnya. Kolom kanan: panel ringkasan kecil (total, cakupan, sembunyikan saldo) dan panel rincian di
+    bawahnya **hanya saat** tempat/titik dipilih (rincian tempat → "Titik dipilih" → "Pasang ke transaksi lama"),
+    ditutup dengan ×. Daftar "Tempat paling boros" dan pilihan "Lompat ke tempat" dihapus (keputusan owner). Kolom kanan
+    berhenti di atas pojok kanan bawah: logo & atribusi Mapbox, lalu tombol asisten AI kalau aktif.
+  - **HP (keputusan owner)**: tanpa panel atas. Satu panel bawah **menempel** di tepi bawah (tidak mengambang, tanpa
+    bayangan) dan menerus ke belakang bottom nav; padding bawahnya = tinggi bottom nav + tonjolan tombol tambah.
+    Isinya ringkas: total + "x/y berlokasi", tombol asisten AI, sembunyikan saldo, tombol Filter (badge oranye = jumlah filter aktif;
+    isinya juga pemilih bulan, terbuka di atas baris ringkasan), lalu pilihan mode selebar layar. Judul halaman hanya
+    untuk pembaca layar. Tombol zoom disembunyikan (cubit dua jari).
+  - **HP, rincian tempat/titik layar penuh (keputusan owner)**: ketuk titik/tempat membuka dialog layar penuh (di atas
+    bottom nav, di bawah modal form) dengan **peta mini statis** (Mapbox Static Images, gaya sama dengan peta utama)
+    berisi pin + lingkaran radius tempat; bingkai `auto` mengikuti lingkaran, jadi ganti radius terlihat lewat zoom peta
+    yang berubah (keputusan owner). × / ‹ / Escape mundur satu langkah.
+- **Pasang ke transaksi lama** (semua ukuran layar): pilih banyak transaksi sekaligus (centang, "Pilih semua yang
+  tampil"), lalu satu tombol "Pasang lokasi" di bilah yang menempel di bawah daftar (jumlah + total terpilih). Pilihan
+  bertahan saat kata kunci diganti. Pencarian juga cocok dengan nominal: angka ("25000", "25.000") cocok dengan nominal
+  yang memuatnya; "25rb", "25k", "1,5jt" cocok persis. Kotak centang = `Checkbox` (`components/ui`): kosong isian abu
+  bergaris, tercentang `fg` seperti `Toggle`, "Pilih semua" tampil sebagian saat hanya sebagian terpilih; aksen oranye
+  tidak dipakai.
 - **Panel tidak menutupi data**: ukuran panel diukur (`ResizeObserver`) lalu dipakai sebagai jarak tepi `fitBounds`,
   pusat `easeTo`, titik tengah, dan titik/tempat yang sedang dibuka digeser masuk ke area terlihat kalau tertutup panel
   yang membesar.
 - **Kontrol Mapbox (keputusan owner)**: lokasi saya + zoom di **kiri bawah**; logo + atribusi di **pojok kanan bawah**.
   Kolom panel kanan desktop berhenti 3rem di atas tepi bawah supaya logo & atribusi (wajib terlihat) tidak tertutup. Di HP
   keduanya diangkat ke atas panel bawah lewat CSS var `--inset-bottom`.
-- **Alternatif keyboard** (titik di kanvas peta tidak bisa difokus): pilihan "Lompat ke tempat" di panel ringkasan
-  (desktop) membuka rincian tempat mana pun; untuk titik baru, fokus ke peta (Tab), geser dengan tombol panah, lalu
+- **Alternatif keyboard** (titik di kanvas peta tidak bisa difokus): fokus ke peta (Tab), geser dengan tombol panah, lalu
   **Enter** memilih tengah area terlihat. Tombol peta ⌖ untuk ini dihapus atas keputusan owner; label kanvas menjelaskan
   cara pakainya ke pembaca layar.
 - **Pencarian tempat dari OpenStreetMap (Photon)**, bukan Search Box Mapbox: hasil Search Box tidak boleh disimpan permanen
@@ -147,6 +165,36 @@ Fokus dibuat lewat ukuran di posisi yang sudah ada, bukan dengan memindah atau m
   Peta), dan mematikannya menghapus lokasi. Isi: cari tempat (tempat yang pernah dipakai muncul duluan, ikon riwayat),
   atau Lokasi saat ini lalu pilih nama dari tempat terdekat. "Tetap di sini" mempertahankan lokasi untuk transaksi
   berikutnya.
+
+### Wrapped
+
+Rekap setahun yang diputar seperti story (permintaan owner: seperti Spotify Wrapped), khusus halaman ini dialnya
+**ENERGY 3 / RHYTHM 3 / MOTION 3**. Bentuknya tetap milik Orkay: angka raksasa Instrument Sans `wdth` 75, "Rp" kecil rata atas.
+
+- **Sepuluh slide**: pembuka, jumlah transaksi, total pengeluaran, kategori teratas, daftar kategori, hari paling boros,
+  paling sering dicatat, hari paling jajan, masuk & keluar, struk setahun. Slide yang datanya tidak ada dilewati. Angkanya
+  dari `lib/wrapped.js`; total pengeluaran & pemasukan memakai selector yang sama dengan Laporan.
+- **Setiap gerak mewakili datanya**: digit berputar seperti odometer; satu kotak = satu hari; tinggi isian = persentase
+  kategori; satu kata = satu kali dicatat; luas lingkaran = rata-rata belanja hari itu; batas dua bidang = porsi masuk
+  dibanding keluar; struk keluar tersendat seperti dari printer. Tidak ada gerak yang berulang tanpa henti.
+- "Hari paling boros", "paling sering dicatat", dan "hari paling jajan" tidak menghitung tagihan rutin & cicilan, supaya
+  jawabannya bukan sekadar tanggal bayar kos.
+- **Dua warna (keputusan owner), dipilih di halaman**: **Orkay** = hitam, putih, dan oranye bata penuh bergantian;
+  **Rame** = kuning, hijau, merah, pink, biru, krem, satu pasangan per slide (di luar palet app, hanya untuk Wrapped).
+  Slide bersebelahan tidak boleh sewarna supaya peralihannya terlihat. Teks kecil >= 4.5:1; warna `mark` di atas latar
+  >= 3:1 dan hanya untuk bidang atau huruf besar. Nilainya di `components/wrapped/palettes.js`.
+- **Satu penggambar untuk semua hasil**: slide digambar ke canvas 1080x1920 dari posisi timeline GSAP
+  (`components/wrapped/film.js`), jadi pratinjau, PNG, dan video selalu sama. Video dibuat frame per frame, bukan rekam layar.
+- **Musik & efek suara (permintaan owner)**: orisinal, disintesis di browser (`components/wrapped/music.js`), 96 BPM, bukan
+  lagu berlisensi. Durasi slide kelipatan birama dan ketukan pertama jatuh di tengah peralihan. Tiap gerak punya bunyinya:
+  detik odometer, pop per kata/batang/lingkaran, desis peralihan, printer struk, mesin kasir (`sfx` di `scenes.js`). Satu
+  saklar **Musik & efek suara** (default menyala) untuk pratinjau dan video. Browser menahan suara sampai halaman diketuk.
+- **Tiga mode isi (keputusan owner)**: **Tampil** dan **Sensor** mengikuti tombol sembunyikan saldo (daftar kategori
+  menampilkan persen saat disensor); **Aman dishare** mengganti cerita uang jadi kebiasaan: semua angkanya jumlah
+  pencatatan, tanpa Rp, tanpa rincian belanja, tanpa slide masuk & keluar. Nominal tidak pernah masuk ke data slidenya
+  (`buildShareWrapped`), jadi bukan sekadar ditutupi. Nama kategori dan catatan bisa disembunyikan satu per satu dan
+  diganti urutan berikutnya; pilihannya disimpan per perangkat. Berlaku juga untuk PNG dan video.
+- `prefers-reduced-motion`: tidak diputar otomatis dan mulai dari slide diam; tombol Putar tetap ada.
 
 ### Baris tagihan
 
@@ -303,11 +351,11 @@ Kandidat dari owner: Host Grotesk, Space Grotesk, Instrument Sans. Dicek dari fi
 - Isian tipis `bg-surface-2` hanya untuk: tombol sekunder, `Segmented`, badge status, progress bar, dan ringkasan hitungan
   di dalam form/modal. Tidak ada border di sekelilingnya.
 - Radius: `rounded-md` untuk tombol, input, isian; `rounded-t-2xl` untuk sheet; `rounded-full` hanya untuk dot, toggle,
-  dan tombol tambah melayang di HP.
+  tombol tambah melayang di HP, dan tombol asisten AI melayang di desktop.
 - Input: isian abu `surface-2` + garis tipis `border` saat diam, garis hitam saat fokus (`fieldClass` di
   `components/ui/index.jsx`, dipakai juga oleh input mentah). Garis gelap permanen terlalu kontras tanpa kotak di sekitarnya.
-- Shadow: hanya sheet, modal, tombol tambah melayang di HP, panel mengambang dan tooltip di atas Peta Transaksi
-  (elevasi di atas peta). Blur: hanya backdrop modal/sheet.
+- Shadow: hanya sheet, modal, tombol tambah melayang di HP, tombol & panel asisten AI di desktop, panel mengambang dan
+  tooltip di atas Peta Transaksi (elevasi di atas peta). Blur: hanya backdrop modal/sheet.
   Gradien: tidak ada.
 
 ## Navigasi (shell)
@@ -315,11 +363,12 @@ Kandidat dari owner: Host Grotesk, Space Grotesk, Instrument Sans. Dicek dari fi
 Menu, urutan menu, dan isinya tetap. Gayanya:
 
 - **Judul halaman** `text-2xl` tebal, ikut ter-scroll (tidak sticky). Sengaja lebih kecil dari angka raksasa: judul memberi
-  konteks, angka raksasa jadi fokus. Di kanan judul hanya tombol sembunyikan saldo; tema diatur di Pengaturan.
+  konteks, angka raksasa jadi fokus. Di kanan judul hanya tombol asisten AI (HP & tablet) dan tombol sembunyikan saldo;
+  tema diatur di Pengaturan.
 - **Sidebar (desktop) gelap** (`rail`, hitam di tema terang, abu arang di tema gelap): identitas shell dan pemisah tegas
   antara navigasi dan konten putih. Isi: logo + "Orkay" besar, tombol **Tambah Transaksi** oranye, menu dalam dua kelompok
   (harian: Dashboard, Transaksi, Rekening, Investasi; perencanaan: Tagihan Rutin, Anggaran, Laporan, Peta Transaksi,
-  Pengaturan; urutan tetap, Peta Transaksi ditambahkan owner), menu aktif berlatar abu gelap dengan ikon oranye, lalu
+  Wrapped, Pengaturan; urutan tetap, Peta Transaksi dan Wrapped ditambahkan owner), menu aktif berlatar abu gelap dengan ikon oranye, lalu
   Kunci Aplikasi.
 - **Bottom nav (HP)**: latar solid, garis tipis di atas, dan **tombol tambah bulat oranye yang melayang** di tengah
   (keputusan owner: tombol melayang adalah penegasan keras bahwa mencatat transaksi adalah aksi inti).
@@ -327,16 +376,46 @@ Menu, urutan menu, dan isinya tetap. Gayanya:
 - Tidak ada tombol ganda untuk aksi yang sama di satu layar: Tambah Transaksi hanya di shell (dan empty state),
   sembunyikan saldo hanya di kanan judul.
 
+## Asisten AI ("Tanya Orkay")
+
+Chat ke asisten yang sama dengan WhatsApp (`brain/`), di semua halaman tampilan baru. Percakapan web terpisah dari
+WhatsApp (keputusan owner). Tombol hanya tampil kalau server tersambung ke Brain (`/api/config` → `assistant`).
+
+- **Desktop (keputusan owner)**: tombol bulat **melayang** di kanan bawah, `primary` (hitam/putih sesuai tema; oranye
+  tetap milik Tambah Transaksi), ikon `Sparkles`, `shadow-pop`. Di Peta Transaksi tombol naik ke atas logo & atribusi
+  Mapbox. Membuka panel kanan 400px **tanpa backdrop**: halaman tetap terlihat & bisa dipakai.
+- **HP & tablet (keputusan owner)**: tidak ada tombol melayang kedua, tombol tambah tetap satu-satunya. Ikon `Sparkles`
+  di samping tombol sembunyikan saldo (kanan judul halaman; di Peta di panel bawah), membuka sheet bawah setinggi 85% layar.
+- Isi panel: judul + halaman aktif ("Lagi di halaman Anggaran", ikut dikirim ke asisten sebagai konteks), saran
+  pertanyaan per halaman selama percakapan kosong, pesan user di isian `surface-2`, balasan asisten tanpa wadah,
+  tombol mulai baru, isian + tombol kirim.
+- Balasan asisten berupa Markdown (`components/assistant/AssistantMarkdown.jsx`, subset diatur prompt channel web):
+  kalimat jawaban dulu, lalu rincian. Tabel untuk data dengan 2+ kolom angka, bergaya baris app: header `muted`
+  13px, garis `border` antarbaris tanpa kotak, `tnum`, kolom label rata kiri, nominal rata kanan, nominal minus
+  `negative`; tabel melebar ke samping kalau tidak muat (nominal tidak dipotong). Daftar untuk 3+ data satu nilai,
+  sub-judul kecil (`text-sm` tebal) hanya kalau balasan punya 2+ bagian. Link, gambar, dan HTML tidak dirender.
+- Grafik di balasan: model hanya menulis blok ```chart berisi jenis + rentang (`kategori YYYY-MM`, `harian N`,
+  `arus-kas N`, `kekayaan N`); `components/assistant/AssistantChart.jsx` menggambarnya dari data app dengan selector
+  dan komponen grafik yang sama dengan Dashboard (donut kategori dalam mode `stacked`, legenda di bawah). Angka grafik
+  tidak pernah datang dari model. Satu grafik per balasan, keterangan kecil `muted` di atasnya. Seperti Dashboard,
+  grafik tidak ikut tombol sembunyikan saldo.
+- Setelah asisten mengubah data, data dimuat ulang diam-diam (tanpa layar "Memuat data…"), jadi angka di halaman ikut
+  berubah tanpa menutup panel.
+- Suara sama dengan WhatsApp: GAYA BALASAN channel web di `brain/src/prompt.js` dan aturan tulisan di
+  `brain/src/copywriting.js`. Balasan di web tanpa emoji (sesuai "Tidak ada emoji di UI").
+
 ## Ikon
 
 - Lucide tetap dipakai, hanya kalau menjelaskan sesuatu: arah uang (masuk/keluar/transfer),
   jenis rekening, ikon kategori pilihan user.
 - Ikon penanda yang sudah dikenal user (dompet di Total Saldo, panah masuk/keluar) dipertahankan, ukurannya kecil di samping label.
-- `Sparkles` di "Selisih (Net)" diganti ikon yang bermakna; bintang, petir, dan sejenisnya tidak dipakai.
+- `Sparkles` hanya untuk asisten AI (keputusan owner). Di tempat lain bintang, petir, dan sejenisnya tidak dipakai;
+  `Sparkles` di "Selisih (Net)" diganti ikon yang bermakna.
 
 ## Suara & copy
 
-Sumber suara: GAYA BALASAN di `brain/src/prompt.js`.
+Sumber suara: GAYA BALASAN di `brain/src/prompt.js` dan aturan tulisan asisten (anti gaya chatbot: langsung ke angka,
+tanpa basa-basi pembuka/penutup, tanpa nasihat yang tidak diminta, tanpa tanda pisah panjang) di `brain/src/copywriting.js`.
 
 - Bahasa Indonesia santai, sapaan "kamu", sama seperti chat WA dan copy yang sudah ada.
 - Teks yang sudah ada **tidak diubah**. Aturan suara ini untuk copy baru: empty state, error, konfirmasi,

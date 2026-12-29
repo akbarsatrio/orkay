@@ -74,6 +74,8 @@ async function migrateSchema() {
     ['accounts', 'dueDay', 'INT NOT NULL DEFAULT 1'],
     ['accounts', 'dueMonthOffset', 'INT NOT NULL DEFAULT 1'],
     ['accounts', 'billingModel', "VARCHAR(20) NOT NULL DEFAULT 'statement'"],
+    // Rekening dikunci (mis. tabungan): saldonya tidak dihitung di proyeksi gajian. Pay later selalu 0.
+    ['accounts', 'locked', 'TINYINT(1) NOT NULL DEFAULT 0'],
     ['transactions', 'installmentId', 'VARCHAR(40)'],
     ['transactions', 'statementPeriod', 'VARCHAR(7)'],
     // Lokasi transaksi (opsional). placeId = "osm:<tipe><id>" dari OpenStreetMap (Photon) kalau hasil pencarian.
@@ -82,6 +84,8 @@ async function migrateSchema() {
     ['transactions', 'placeName', 'VARCHAR(255)'],
     ['transactions', 'placeAddress', 'VARCHAR(500)'],
     ['transactions', 'placeId', 'VARCHAR(80)'],
+    // Radius tempat (meter) yang diatur manual; NULL = default di client/src/lib/places.js.
+    ['transactions', 'placeRadius', 'SMALLINT'],
     ['investment_snapshots', 'cashAccountId', 'VARCHAR(40)'],
     ['investment_snapshots', 'linkedTxId', 'VARCHAR(40)'],
     ['settings', 'payDayShift', 'TINYINT(1) NOT NULL DEFAULT 1'],

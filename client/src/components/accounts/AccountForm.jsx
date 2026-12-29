@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Modal, Button, Input, Select, Segmented, FormDeleteButton } from '../ui/index.jsx'
+import { Modal, Button, Input, Select, Segmented, Toggle, FormDeleteButton } from '../ui/index.jsx'
 import { useData } from '../../context/DataContext.jsx'
 import { formatNumber, parseNumber } from '../../lib/format.js'
 
@@ -15,7 +15,7 @@ const COLORS = ['#1d4ed8', '#0ea5e9', '#16a34a', '#f97316', '#8b5cf6', '#ec4899'
 
 const emptyForm = () => ({
   name: '', type: 'bank', kind: 'cash', openingBalance: 0, color: '#1d4ed8', icon: 'Landmark',
-  creditLimit: 0, closingDay: 15, dueDay: 1, dueMonthOffset: 1, billingModel: 'statement',
+  creditLimit: 0, closingDay: 15, dueDay: 1, dueMonthOffset: 1, billingModel: 'statement', locked: false,
 })
 
 export default function AccountForm({ open, onClose, editing, onDelete }) {
@@ -71,6 +71,7 @@ export default function AccountForm({ open, onClose, editing, onDelete }) {
       dueDay: Number(form.dueDay) || 1,
       dueMonthOffset: Number(form.dueMonthOffset) || 1,
       billingModel: form.billingModel === 'anniversary' ? 'anniversary' : 'statement',
+      locked: !isPaylater && !!form.locked,
     }
     if (editing) updateAccount(editing.id, payload)
     else addAccount(payload)
@@ -167,6 +168,18 @@ export default function AccountForm({ open, onClose, editing, onDelete }) {
             Rekening investasi tidak pakai saldo awal. Nilai portfolio & untung/rugi dihitung dari
             <b> catatan periode</b> (setoran, tarikan, nilai portfolio) yang kamu input di halaman Investasi.
           </p>
+        )}
+
+        {!isPaylater && (
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-fg">Kunci rekening</p>
+              <p className="text-xs text-muted mt-0.5 leading-relaxed">
+                {isInvestment ? 'Nilai portfolio' : 'Saldo'} tidak dihitung di proyeksi gajian. Cocok untuk tabungan atau dana darurat.
+              </p>
+            </div>
+            <Toggle checked={!!form.locked} onChange={(v) => set({ locked: v })} label="Kunci rekening" />
+          </div>
         )}
 
         <div>

@@ -30,12 +30,16 @@ async function main() {
     ['list_categories', {}],
     ['get_balances', {}],
     ['get_networth', {}],
-    ['get_investments', {}],
+    ['get_investments', { period: 'this_month' }],
     ['list_bills', {}],
     ['list_installments', {}],
-    ['monthly_summary', {}],
-    ['spending_by_category', {}],
-    ['budget_status', {}],
+    ['list_upcoming_bills', {}],
+    ['list_transactions', { period: 'this_month', limit: 5 }],
+    ['get_summary', {}],
+    ['get_breakdown', { compare: true }],
+    ['get_trend', {}],
+    ['get_budget_status', {}],
+    ['get_cashflow_forecast', {}],
   ]
 
   for (const [name, args] of calls) {

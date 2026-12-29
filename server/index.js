@@ -9,7 +9,7 @@ import { config } from './config.js'
 import { createToken, checkPin, requireAuth, loginRateLimit, resetRateLimit } from './auth.js'
 
 import categories from './routes/categories.js'
-import accounts from './routes/accounts.js'
+import accounts, { toClient as accountToClient } from './routes/accounts.js'
 import incomeSources from './routes/incomeSources.js'
 import transactions from './routes/transactions.js'
 import recurring from './routes/recurring.js'
@@ -19,6 +19,7 @@ import installments from './routes/installments.js'
 import paylater from './routes/paylater.js'
 import investments from './routes/investments.js'
 import admin from './routes/admin.js'
+import assistant from './routes/assistant.js'
 
 const app = express()
 app.set('trust proxy', 1) // di belakang Nginx/Cloudflare, biar req.ip benar
@@ -60,7 +61,7 @@ app.get('/api/bootstrap', wrap(async (req, res) => {
   ])
   res.json({
     categories: categoriesRows,
-    accounts: accountsRows,
+    accounts: accountsRows.map(accountToClient),
     incomeSources: incomeRows,
     transactions: txRows,
     recurring: recRows.map(parseRecurring),
@@ -82,9 +83,10 @@ app.use('/api/installments', installments)
 app.use('/api/paylater', paylater)
 app.use('/api/investments', investments)
 app.use('/api/admin', admin)
+app.use('/api/assistant', assistant)
 
-// Konfigurasi klien yang butuh login (token peta tidak ikut di bundle JS publik).
-app.get('/api/config', (req, res) => res.json({ mapboxToken: config.mapboxToken }))
+// Konfigurasi klien yang butuh login (token peta tidak ikut di bundle JS publik). `assistant`: tombol asisten AI tampil.
+app.get('/api/config', (req, res) => res.json({ mapboxToken: config.mapboxToken, assistant: config.assistantEnabled }))
 
 // ---- Serve React build di production (SPA fallback) ----
 if (config.isProd) {

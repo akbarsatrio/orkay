@@ -3,6 +3,7 @@ import { Loader2, Wallet } from 'lucide-react'
 import LockScreen from './components/LockScreen.jsx'
 import Wordmark from './components/Wordmark.jsx'
 import { DataProvider } from './context/DataContext.jsx'
+import { AssistantProvider } from './context/AssistantContext.jsx'
 import { useUiVersion } from './context/UiVersionContext.jsx'
 import App from './App.jsx'
 import { checkSession, getToken, clearToken, setOnUnauthorized } from './lib/api.js'
@@ -66,7 +67,11 @@ export default function AuthGate() {
 
   return (
     <DataProvider>
-      {legacy ? <Suspense fallback={<Splash legacy />}><LegacyApp /></Suspense> : <App />}
+      {legacy ? (
+        <Suspense fallback={<Splash legacy />}><LegacyApp /></Suspense>
+      ) : (
+        <AssistantProvider><App /></AssistantProvider>
+      )}
     </DataProvider>
   )
 }

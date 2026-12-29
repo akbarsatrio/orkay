@@ -4,7 +4,7 @@ import { resolveAccount, resolveCategory, resolveInstallment } from '../resolve.
 import { text, safeTool, parseAmount, resolveDate } from '../util.js'
 import { formatRupiah, formatDate, periodLabel } from '../format.js'
 import { getUnpaidStatements } from '../paylater.js'
-import { getPendingInstallments } from '../installments.js'
+import { getPendingInstallments, installmentSchedule } from '../installments.js'
 import { computeBalances } from '../balances.js'
 
 export function registerBillTools(server) {
@@ -33,22 +33,46 @@ export function registerBillTools(server) {
 
   server.tool(
     'list_installments',
-    'Daftar cicilan aktif + termin berikutnya yang harus dibayar.',
-    {},
-    safeTool(async () => {
+    'Daftar cicilan aktif: termin berikutnya (nominal & jatuh tempo), termin terbayar, sisa termin, sisa yang harus ' +
+      'dibayar, dan perkiraan lunas. includeFinished = tampilkan juga cicilan yang sudah lunas/nonaktif.',
+    {
+      includeFinished: z.boolean().optional().describe('Tampilkan juga cicilan lunas/nonaktif (default false)'),
+    },
+    safeTool(async (a) => {
       const { accounts, installments } = await client.bootstrap()
       const pending = getPendingInstallments(installments, accounts)
-      if (!pending.length) return text('✅ Tidak ada cicilan aktif yang perlu dibayar.')
+      const finished = a.includeFinished
+        ? installments.filter((i) => !i.active || i.paidCount >= i.tenor)
+        : []
+      if (!pending.length && !finished.length) return text('✅ Tidak ada cicilan aktif.')
 
       let out = '📆 *Cicilan Aktif*\n'
-      let total = 0
+      let totalNext = 0
+      let totalRemaining = 0
       for (const p of pending) {
-        total += p.amount
-        out += `\n• ${p.installment.name} (${p.account?.name || '-'})` +
-          `\n  Termin ${p.termin}/${p.installment.tenor}: ${formatRupiah(p.amount)}` +
-          `\n  Jatuh tempo: ${formatDate(p.dueDate)}${p.isDue ? ' ⚠️ sudah jatuh tempo' : ''}`
+        const inst = p.installment
+        const remaining = (inst.tenor - inst.paidCount) * inst.monthlyAmount
+        const last = installmentSchedule(inst, p.account).at(-1)
+        totalNext += p.amount
+        totalRemaining += remaining
+        out += `\n• ${inst.name} (${p.account?.name || '-'})` +
+          `\n  Termin berikutnya ${p.termin}/${inst.tenor}: ${formatRupiah(p.amount)}, jatuh tempo ${formatDate(p.dueDate)}` +
+          `${p.isDue ? ' ⚠️ sudah jatuh tempo' : ''}` +
+          `\n  Sudah bayar ${inst.paidCount}x · sisa ${inst.tenor - inst.paidCount}x = ${formatRupiah(remaining)}` +
+          `${last ? ` · lunas ${formatDate(last.dueDate)}` : ''}`
       }
-      out += `\n———\nTotal termin bulan ini: *${formatRupiah(total)}*`
+      if (pending.length) {
+        out += `\n———\nTotal termin berikutnya: *${formatRupiah(totalNext)}*` +
+          `\nTotal sisa cicilan: ${formatRupiah(totalRemaining)}`
+      } else out += '\nTidak ada cicilan aktif.'
+      if (finished.length) {
+        out += '\n\nLunas / nonaktif:'
+        for (const inst of finished) {
+          const acc = accounts.find((x) => x.id === inst.accountId)
+          out += `\n• ${inst.name} (${acc?.name || '-'}): ${inst.paidCount}/${inst.tenor} termin × ${formatRupiah(inst.monthlyAmount)}` +
+            `${inst.paidCount >= inst.tenor ? ' · lunas' : ' · nonaktif'}`
+        }
+      }
       return text(out)
     })
   )
